@@ -334,30 +334,34 @@ public final class UpdateChecker {
                             PackageInstaller.SessionParams.MODE_FULL_INSTALL);
             int id = installer.createSession(params);
             PackageInstaller.Session session = installer.openSession(id);
-            InputStream in = new FileInputStream(apk);
             try {
-                OutputStream out = session.openWrite("base.apk", 0, apk.length());
+                InputStream in = new FileInputStream(apk);
                 try {
-                    byte[] buf = new byte[16384];
-                    int n;
-                    while ((n = in.read(buf)) > 0) {
-                        out.write(buf, 0, n);
+                    OutputStream out = session.openWrite("base.apk", 0, apk.length());
+                    try {
+                        byte[] buf = new byte[16384];
+                        int n;
+                        while ((n = in.read(buf)) > 0) {
+                            out.write(buf, 0, n);
+                        }
+                        session.fsync(out);
+                    } finally {
+                        Net.closeQuietly(out);
                     }
-                    session.fsync(out);
                 } finally {
-                    Net.closeQuietly(out);
+                    Net.closeQuietly(in);
                 }
+                Intent result = new Intent(context, InstallResultReceiver.class)
+                        .setAction(ACTION_INSTALL_RESULT);
+                int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+                if (Build.VERSION.SDK_INT >= 31) {
+                    flags |= PendingIntent.FLAG_MUTABLE;
+                }
+                PendingIntent pending = PendingIntent.getBroadcast(context, id, result, flags);
+                session.commit(pending.getIntentSender());
             } finally {
-                Net.closeQuietly(in);
+                session.close();
             }
-            Intent result = new Intent(context, InstallResultReceiver.class)
-                    .setAction(ACTION_INSTALL_RESULT);
-            int flags = PendingIntent.FLAG_UPDATE_CURRENT;
-            if (Build.VERSION.SDK_INT >= 31) {
-                flags |= PendingIntent.FLAG_MUTABLE;
-            }
-            PendingIntent pending = PendingIntent.getBroadcast(context, id, result, flags);
-            session.commit(pending.getIntentSender());
             return false;
         } catch (Throwable e) {
             Logx.w(TAG, "session install: " + e.getClass().getSimpleName());
