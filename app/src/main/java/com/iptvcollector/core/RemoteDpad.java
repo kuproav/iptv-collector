@@ -42,6 +42,9 @@ public final class RemoteDpad {
             return;
         }
         lastCheck = now;
+        if (!rootPresent()) {
+            return;                           // not a rooted box: nothing to do
+        }
         try {
             Context ctx = context.getApplicationContext();
             if (isRunning()) {
@@ -69,6 +72,17 @@ public final class RemoteDpad {
         } catch (Exception e) {
             Logx.w(TAG, "ошибка запуска: " + e);
         }
+    }
+
+    /** The helper is only meaningful on a rooted box; skip the noise elsewhere. */
+    private static boolean rootPresent() {
+        String[] candidates = {"/system/bin/su", "/system/xbin/su", "/sbin/su", "/su/bin/su"};
+        for (String path : candidates) {
+            if (new File(path).exists()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static boolean isRunning() {

@@ -406,10 +406,17 @@ public final class UpdateChecker {
     private static boolean signatureMatches(Context context, String path) {
         try {
             PackageManager pm = context.getPackageManager();
-            int flags = Build.VERSION.SDK_INT >= 28
-                    ? PackageManager.GET_SIGNING_CERTIFICATES
-                    : PackageManager.GET_SIGNATURES;
+            // Ask for both APIs: on Android 9 getPackageArchiveInfo() leaves
+            // signingInfo empty for an APK that is not installed yet, while
+            // the legacy signatures field is filled. Newer releases fill both.
+            int flags = PackageManager.GET_SIGNATURES;
+            if (Build.VERSION.SDK_INT >= 28) {
+                flags |= PackageManager.GET_SIGNING_CERTIFICATES;
+            }
             PackageInfo candidate = pm.getPackageArchiveInfo(path, flags);
+            if (candidate == null && Build.VERSION.SDK_INT >= 28) {
+                candidate = pm.getPackageArchiveInfo(path, PackageManager.GET_SIGNATURES);
+            }
             PackageInfo self = pm.getPackageInfo(context.getPackageName(), flags);
             if (candidate == null || self == null) {
                 return false;
@@ -417,6 +424,8 @@ public final class UpdateChecker {
             Signature[] a = signatures(candidate);
             Signature[] b = signatures(self);
             if (a.length == 0 || b.length == 0) {
+                Logx.w(TAG, "подпись не прочитана: скачанный " + a.length
+                        + ", установленный " + b.length);
                 return false;
             }
             for (Signature x : a) {
@@ -428,20 +437,32 @@ public final class UpdateChecker {
             }
             return false;
         } catch (Throwable e) {
+            Logx.w(TAG, "проверка подписи: " + e.getClass().getSimpleName());
             return false;
         }
     }
 
     @SuppressWarnings("deprecation")
     private static Signature[] signatures(PackageInfo info) {
-        if (Build.VERSION.SDK_INT >= 28) {
-            if (info.signingInfo == null) {
-                return new Signature[0];
-            }
+        java.util.List<Signature> out = new java.util.ArrayList<Signature>();
+        if (Build.VERSION.SDK_INT >= 28 && info.signingInfo != null) {
             Signature[] s = info.signingInfo.getApkContentsSigners();
-            return s == null ? new Signature[0] : s;
+            if (s != null) {
+                for (Signature one : s) {
+                    if (!out.contains(one)) {
+                        out.add(one);
+                    }
+                }
+            }
         }
-        return info.signatures == null ? new Signature[0] : info.signatures;
+        if (info.signatures != null) {
+            for (Signature one : info.signatures) {
+                if (!out.contains(one)) {
+                    out.add(one);
+                }
+            }
+        }
+        return out.toArray(new Signature[0]);
     }
 
     private static String execQuietly(String... command) {
