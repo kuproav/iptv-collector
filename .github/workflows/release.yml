@@ -22,11 +22,14 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install platform
-        run: sdkmanager "platforms;android-34" "build-tools;34.0.0"
+      # The Ubuntu runner ships with the Android SDK and platform 34 already
+      # installed, and ANDROID_HOME is set. setup-android@v3 is not used: it
+      # runs `sdkmanager tools`, and that package no longer exists in the
+      # current cmdline-tools, which fails the whole job.
+      - name: Android SDK check
+        run: |
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          ls "$ANDROID_HOME/platforms"
 
       - name: Restore signing key
         env:
