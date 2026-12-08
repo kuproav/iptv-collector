@@ -118,6 +118,15 @@ adb install -r IPTV-Collector-0.5.5.apk
 gh release download v0.5.5 --pattern '*.apk'
 ```
 
+На приставке без root один раз разрешить установку из коллектора — иначе
+система не даст принять скачанный APK:
+
+```powershell
+adb shell appops set com.iptvcollector REQUEST_INSTALL_PACKAGES allow
+```
+
+На TX5 это не нужно: там установка идёт через `su` и разрешений не спрашивает.
+
 ### Как обновление выглядит на приставке
 
 | Приставка | Что происходит |
