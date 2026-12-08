@@ -1,0 +1,2097 @@
+package com.iptvcollector.core;
+
+import android.content.ContentValues;
+import android.content.Context;
+import android.database.Cursor;
+import android.database.sqlite.SQLiteDatabase;
+import android.database.sqlite.SQLiteStatement;
+import android.net.Uri;
+import android.util.Base64;
+
+import com.iptvcollector.db.Channel;
+import com.iptvcollector.db.ChannelDao;
+import com.iptvcollector.db.Db;
+import com.iptvcollector.db.KvDao;
+import com.iptvcollector.db.Source;
+import com.iptvcollector.db.SourceDao;
+import com.iptvcollector.db.Stream;
+import com.iptvcollector.db.StreamDao;
+import com.iptvcollector.health.StreamChecker;
+import com.iptvcollector.core.LogoStore;import com.iptvcollector.m3u.M3uEntry;
+import com.iptvcollector.m3u.M3uParser;
+import com.iptvcollector.net.Net;
+import com.iptvcollector.providers.VkCatalog;
+import com.iptvcollector.util.Categorizer;
+import com.iptvcollector.util.Categories;
+import com.iptvcollector.util.AtomicFiles;
+import com.iptvcollector.util.Federal;
+import com.iptvcollector.util.Logos;
+import com.iptvcollector.util.Quality;
+import com.iptvcollector.util.RussianNames;
+import com.iptvcollector.util.Text;
+import com.iptvcollector.util.Urls;
+
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.NetworkInterface;
+import java.util.ArrayList;
+import java.util.Enumeration;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.ThreadFactory;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * Orchestrates source refresh, stream validation, alternative selection,
+ * playlist generation and EPG refresh. Runs on a single background thread.
+ */
+public final class CollectorEngine {
+
+    public static final String KV_NEXT_REFRESH = "next_refresh";
+    public static final String KV_NEXT_VALIDATE = "next_validate";
+    public static final String KV_NEXT_RETRY = "next_retry";
+    public static final String KV_NEXT_EPG = "next_epg";
+    public static final String KV_LAST_VALIDATION = "last_validation";
+    public static final String KV_LAST_SOURCE_REFRESH = "last_source_refresh";
+    public static final String KV_LAST_RUN = "last_run";
+    public static final String KV_SOURCES_SEEDED = "sources_seeded";
+
+    private static final long SOURCE_MAX_BYTES = 14L * 1024 * 1024;
+    private static final int MAX_ENTRIES_PER_SOURCE = 20000;
+    private static final long INDEX_MAX_BYTES = 3L * 1024 * 1024;
+    private static final int MAX_DISCOVERED = 12;
+
+    /**
+     * drm-play.com sits behind a browser check: its frontend answers 403 to the
+     * collector user agent, so the provider request pretends to be the TV
+     * browser the official app uses.
+     */
+    private static final String DRM_UA = "Mozilla/5.0 (Linux; Android 14; TX5) "
+            + "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36";
+    public static final String DRM_SOURCE_URL = "http://drm-play.com/iptv.php?tv=nodrm-1";
+
+    private static final Pattern HREF = Pattern.compile(
+            "(?i)href\\s*=\\s*[\"']([^\"']{1,500}?)[\"']");
+    private static final Pattern DOWNLOAD_URL = Pattern.compile(
+            "\"download_url\"\\s*:\\s*\"([^\"]{1,500})\"");
+    private static final Pattern M3U_HINT = Pattern.compile("(?i)\\.m3u8?($|[?#])");
+
+    private final Context context;
+    private final AtomicBoolean busy = new AtomicBoolean(false);
+
+    public CollectorEngine(Context context) {
+        this.context = context.getApplicationContext();
+    }
+
+    public boolean isBusy() {
+        return busy.get();
+    }
+
+    // ------------------------------------------------------------ entry point
+
+    public void runDueTasks(boolean manual) {
+        TimeSync.run();
+        if (!busy.compareAndSet(false, true)) {
+            Logx.w("engine", "Предыдущее обновление ещё выполняется — пропуск");
+            return;
+        }
+        long started = System.currentTimeMillis();
+        boolean changed = false;
+        try {
+            SQLiteDatabase db = Db.get(context).getWritableDatabase();
+            StorageCleanup.run(context, db);
+            seedDefaults(db);
+            ensureBuiltinSource(db);
+            ensureVkSource(db);
+            migrateSourcesV2(db);
+            migrateSourcesV3(db);
+            migrateSourcesDrmV1(db);
+            migrateTimeShiftV1(db);
+            rerankInactive(db);
+            int recategorized = migrateCategoriesV2(db);
+            int fixed = migrateForeignNameCollisions(db);
+            int purged = migrateJunkV1(db);
+            int cleaned = migrateNameMarkers(db);
+            int refreshed = migrateQualityOrderV2(db);
+            int fedFixed = migrateFederalCategories(db);
+            int builtinAdded = migrateBuiltinAssets(db);
+            int hqRetry = retryFederalHdOnce(db);
+            int catSources = migrateSourcesCatV1(db);
+            int logosFixed = fixBlockedLogos(db);
+            Config.migrateEpgSources(context);
+            if (recategorized + fixed + purged + cleaned + refreshed + fedFixed + hqRetry
+                    + logosFixed > 0) {
+                // the visible playlist must reflect the new categories even
+                // when no scheduled task is due in this cycle
+                Logx.progress("Создание плейлиста…");
+                generatePlaylist();
+            }
+            long now = System.currentTimeMillis();
+
+            ServiceState.setPhase("refresh");
+            Logx.progress("Обновление списка источников…");
+            boolean refreshDue = manual || catSources > 0 || due(db, KV_NEXT_REFRESH);
+            boolean validateDue = manual || builtinAdded > 0 || hqRetry > 0
+                    || catSources > 0 || due(db, KV_NEXT_VALIDATE);
+            boolean retryDue = manual || due(db, KV_NEXT_RETRY);
+            // The stored guide may stop covering the current time (an upgrade
+            // from a build whose parse was cut short, or a guide without the
+            // current programmes). Refresh at once, but not more than twice an
+            // hour so a dead address cannot keep pulling tens of megabytes.
+            boolean epgStale = Config.epgEnabled(context)
+                    && KvDao.getLong(db, EpgManager.KV_EPG_UNTIL, 0) < now;
+            long epgAttempt = KvDao.getLong(db, EpgManager.KV_EPG_ATTEMPT, 0);
+            boolean epgDue = Config.epgEnabled(context) && (epgStale
+                    ? (epgAttempt == 0 || now - epgAttempt > 2 * 3600_000L)
+                    : (manual || due(db, KV_NEXT_EPG)));
+            if (!refreshDue && !validateDue && !retryDue && !epgDue) {
+                return;
+            }
+            // Reserve every due task before the long work starts: a second
+            // alarm or startService call must not begin another pass while
+            // this one is running.
+            long guard = now + 30 * 60_000L;
+            if (refreshDue) {
+                KvDao.putLong(db, KV_NEXT_REFRESH, guard);
+            }
+            if (validateDue) {
+                KvDao.putLong(db, KV_NEXT_VALIDATE, guard);
+            }
+            if (retryDue) {
+                KvDao.putLong(db, KV_NEXT_RETRY, guard);
+            }
+            if (epgDue) {
+                KvDao.putLong(db, KV_NEXT_EPG, guard);
+            }
+
+            if (refreshDue) {
+                refreshSources(db, manual);
+                KvDao.putLong(db, KV_NEXT_REFRESH, System.currentTimeMillis()
+                        + Config.refreshHours(context) * 3600_000L);
+                KvDao.putLong(db, KV_LAST_SOURCE_REFRESH, System.currentTimeMillis());
+                changed = true;
+            }
+
+            ServiceState.setPhase("validate");
+            if (validateDue) {
+                ValidateResult vr = validate(db, Config.batchValidate(context), false);
+                long done = System.currentTimeMillis();
+                KvDao.putLong(db, KV_LAST_VALIDATION, done);
+                KvDao.putLong(db, KV_NEXT_RETRY, done
+                        + Config.retryHours(context) * 3600_000L);
+                if (vr.remaining > 0) {
+                    // Large catalogues cannot be checked in one pass; continue
+                    // with the next slice instead of waiting for the full cycle.
+                    KvDao.putLong(db, KV_NEXT_VALIDATE, done + 60_000L);
+                    Logx.i("check", "Осталось проверить " + vr.remaining
+                            + " каналов — проверка будет продолжена");
+                } else {
+                    KvDao.putLong(db, KV_NEXT_VALIDATE, done
+                            + Config.validateHours(context) * 3600_000L);
+                }
+                changed = true;
+            } else if (retryDue) {
+                validate(db, Config.batchRetry(context), true);
+                KvDao.putLong(db, KV_NEXT_RETRY, System.currentTimeMillis()
+                        + Config.retryHours(context) * 3600_000L);
+                KvDao.putLong(db, KV_LAST_VALIDATION, System.currentTimeMillis());
+                changed = true;
+            }
+
+            ServiceState.setPhase("playlist");
+            if (changed) {
+                Logx.progress("Создание плейлиста…");
+                generatePlaylist();
+            }
+
+            if (Config.epgEnabled(context) && epgDue) {
+                ServiceState.setPhase("epg");
+                boolean epgOk = new EpgManager(context).refresh(manual || epgStale);
+                KvDao.putLong(db, KV_NEXT_EPG, System.currentTimeMillis()
+                        + Config.epgHours(context) * 3600_000L);
+                if (epgOk) {
+                    // the playlist advertises url-tvg from now on regardless
+                    generatePlaylist();
+                }
+            }
+            // 0.3.5: bring remote logos into the local cache after the visible
+            // playlist is settled. Bounded per cycle; a warmed logo switches
+            // its channel to the local /logo/ address on the next rebuild.
+            if (Config.enabled(context)) {
+                int warmed = warmLogos(db);
+                if (warmed > 0) {
+                    Logx.progress("Создание плейлиста…");
+                    generatePlaylist();
+                }
+            }
+            KvDao.putLong(db, KV_LAST_RUN, System.currentTimeMillis());
+            if (Config.initialized(context)) {
+                // already running normally
+            } else if (PlaylistFiles.playlist(context).length() > 0) {
+                Config.setInitialized(context, true);
+            }
+            Logx.i("engine", "Цикл завершён за "
+                    + ((System.currentTimeMillis() - started) / 1000) + " с; доступно "
+                    + ChannelDao.countByStatus(db, ChannelDao.STATUS_OK) + " из "
+                    + ChannelDao.total(db));
+        } catch (Throwable t) {
+            Logx.e("engine", "Ошибка цикла: " + t.getClass().getSimpleName() + ": "
+                    + Text.oneLine(String.valueOf(t.getMessage()), 160));
+        } finally {
+            Logx.progress("");
+            busy.set(false);
+            ServiceState.setPhase("");
+            Scheduler.scheduleNext(context);
+        }
+    }
+
+    private boolean due(SQLiteDatabase db, String key) {
+        long next = KvDao.getLong(db, key, 0);
+        return next <= 0 || System.currentTimeMillis() >= next;
+    }
+
+    public void seedDefaults(SQLiteDatabase db) {
+        try {
+            if (!KvDao.get(db, KV_SOURCES_SEEDED, "").isEmpty()) {
+                return;
+            }
+            for (Config.DefaultSource s : Config.defaultSources()) {
+                String name = s.url.startsWith("builtin://") ? "Встроенные каналы" : s.url;
+                SourceDao.insert(db, s.url, s.kind, true, s.priority, false, "", name);
+            }
+            KvDao.put(db, KV_SOURCES_SEEDED, "1");
+            Logx.i("sources", "Загружены источники по умолчанию");
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /**
+     * One-time 0.2 migration: category feeds, the global index and the
+     * repository source brought mostly foreign noise; Russian coverage is
+     * already provided by the language and country feeds.
+     */
+    private void migrateSourcesV2(SQLiteDatabase db) {
+        if (!KvDao.get(db, "sources_v2", "").isEmpty()) {
+            return;
+        }
+        try {
+            db.execSQL("UPDATE sources SET enabled=0 WHERE kind='github_repo'"
+                    + " OR url LIKE '%/index.m3u%'"
+                    + " OR url LIKE '%/categories/%'");
+            KvDao.put(db, "sources_v2", "1");
+            Logx.i("sources", "Фильтр 0.2: нерусские категории и индексные источники отключены");
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /**
+     * One-time 0.2.2 migration: add the Free-TV Russia list. It carries the
+     * official federal streams (Россия 1, Матч ТВ, Пятый, Карусель) and is
+     * small enough to fetch on every refresh. INSERT OR IGNORE keeps devices
+     * that already added the source by hand untouched.
+     */
+    private void migrateSourcesV3(SQLiteDatabase db) {
+        if (!KvDao.get(db, "sources_v3", "").isEmpty()) {
+            return;
+        }
+        try {
+            db.execSQL("INSERT OR IGNORE INTO sources"
+                            + "(url,kind,name,enabled,priority,auto,parent_url)"
+                            + " VALUES(?,?,?,?,?,?,?)",
+                    new Object[]{
+                            "https://raw.githubusercontent.com/Free-TV/IPTV/master/playlists/playlist_russia.m3u8",
+                            "m3u", "Free-TV Russia", 1, 5, 0,
+                            "https://raw.githubusercontent.com/Free-TV/IPTV/master/playlists/playlist_russia.m3u8"});
+            KvDao.put(db, "sources_v3", "1");
+            Logx.i("sources", "Шаг 0.2.2: добавлен источник Free-TV Russia");
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /**
+     * 0.3.7: drm-play.com publishes a large Russian list that already contains
+     * many channels iptv-org does not carry. The provider regenerates it on
+     * every request and never removes dead entries, so the collector treats it
+     * as a normal source and only the streams that pass the check reach the
+     * playlist.
+     */
+    private void migrateSourcesDrmV1(SQLiteDatabase db) {
+        if (!KvDao.get(db, "sources_drm_v1", "").isEmpty()) {
+            return;
+        }
+        try {
+            SourceDao.insert(db, DRM_SOURCE_URL, "drmplay", true, 3, false, "",
+                    "DRM Play (List-1)");
+            KvDao.put(db, "sources_drm_v1", "1");
+            Logx.i("sources", "Добавлен источник DRM Play (List-1)");
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /**
+     * The provider expects {@code svc=base64(unix seconds)} and a MAC in
+     * {@code a}; the MAC is not tied to the device, but a plausible value is
+     * sent to keep the request well-formed.
+     */
+    private String drmPlayBody() {
+        long sec = System.currentTimeMillis() / 1000L;
+        String svc = Base64.encodeToString(String.valueOf(sec).getBytes(), Base64.NO_WRAP);
+        return "svc=" + Uri.encode(svc) + "&a=" + Uri.encode(macAddress());
+    }
+
+    private String macAddress() {
+        try {
+            Enumeration<NetworkInterface> en = NetworkInterface.getNetworkInterfaces();
+            while (en != null && en.hasMoreElements()) {
+                NetworkInterface ni = en.nextElement();
+                if (!"wlan0".equals(ni.getName())) {
+                    continue;
+                }
+                byte[] hw = ni.getHardwareAddress();
+                if (hw == null || hw.length != 6) {
+                    break;
+                }
+                StringBuilder sb = new StringBuilder();
+                for (int i = 0; i < hw.length; i++) {
+                    if (i > 0) {
+                        sb.append(':');
+                    }
+                    sb.append(String.format("%02x", hw[i] & 0xff));
+                }
+                return sb.toString();
+            }
+        } catch (Throwable ignored) {
+        }
+        return "00:11:22:33:44:55";
+    }
+
+    /**
+     * 0.4.1: a public list carries a time-shifted mirror
+     * (thestream.cyou/...req_offset_...). It advertises 1080p, so the quality
+     * ranking promoted it over the live stream, yet it shows another hour of
+     * the channel. Such URLs are not live and are switched off.
+     */
+    private int migrateTimeShiftV1(SQLiteDatabase db) {
+        if (!KvDao.get(db, "timeshift_v1", "").isEmpty()) {
+            return 0;
+        }
+        int n = 0;
+        try {
+            n = db.compileStatement("UPDATE streams SET active=0"
+                    + " WHERE url LIKE '%req_offset_%'").executeUpdateDelete();
+        } catch (Throwable ignored) {
+        }
+        KvDao.put(db, "timeshift_v1", "1");
+        if (n > 0) {
+            Logx.i("engine", "Отключены time-shift потоки: " + n);
+        }
+        return n;
+    }
+
+    /**
+     * Channels whose preferred stream was switched off (time-shift cleanup, a
+     * removed mirror) keep pointing at it until their next check. This pass
+     * promotes the best still-active verified mirror right away.
+     */
+    private void rerankInactive(SQLiteDatabase db) {
+        List<Long> ids = new ArrayList<Long>();
+        android.database.Cursor c = null;
+        try {
+            c = db.rawQuery("SELECT c.id FROM channels c"
+                    + " LEFT JOIN streams s ON s.id=c.preferred_stream_id"
+                    + " WHERE s.id IS NULL OR s.active=0", null);
+            while (c.moveToNext()) {
+                ids.add(c.getLong(0));
+            }
+        } catch (Throwable ignored) {
+        } finally {
+            if (c != null) {
+                c.close();
+            }
+        }
+        if (ids.isEmpty()) {
+            return;
+        }
+        long now = System.currentTimeMillis();
+        int changed = 0;
+        for (Long id : ids) {
+            Stream best = StreamDao.bestHd(db, id);
+            if (best != null) {
+                ChannelDao.promoteStream(db, id, best.id, now);
+                changed++;
+            }
+        }
+        if (changed > 0) {
+            Logx.i("engine", "Лучший поток пересчитан для " + changed + " каналов");
+        }
+    }
+
+    /**
+     * drm-play publishes some channels as rtb.drmplay.tv placeholder ids. The
+     * official app resolves them through the Rutube live API; the collector
+     * does the same and adds the resolved URL as a second mirror, so the health
+     * check can pick it when it is better than the public stream.
+     */
+    private void resolveDrmEntries(List<M3uEntry> entries) {
+        List<M3uEntry> extra = new ArrayList<M3uEntry>();
+        int tried = 0;
+        for (M3uEntry e : entries) {
+            if (tried >= 80) {
+                break;
+            }
+            String u = e.url;
+            if (u == null || (!u.contains("rtb.drmplay.tv/") && !u.contains("rtb.drmplay.top/"))) {
+                continue;
+            }
+            tried++;
+            String resolved = resolveRtb(u);
+            if (resolved == null || resolved.isEmpty() || resolved.equals(u)) {
+                continue;
+            }
+            M3uEntry n = new M3uEntry();
+            n.name = e.name;
+            n.tvgId = e.tvgId;
+            n.tvgName = e.tvgName;
+            n.logo = e.logo;
+            n.group = e.group;
+            // The provider omits tvg-id; map the federal names so the resolved
+            // 720p mirror joins the same channel the public lists already have.
+            String mapped = federalTvgId(e.displayName());
+            if (mapped != null) {
+                n.tvgId = mapped;
+            }
+            n.url = resolved;
+            extra.add(n);
+        }
+        if (!extra.isEmpty()) {
+            entries.addAll(extra);
+            Logx.i("sources", "DRM Play: развёрнуто ссылок rtb через Rutube: " + extra.size());
+        }
+    }
+
+    private String federalTvgId(String name) {
+        if (name == null) {
+            return null;
+        }
+        String n = name.trim();
+        if (n.equals("Первый канал")) {
+            return "ChannelOne.ru";
+        }
+        if (n.equals("Россия 1")) {
+            return "Russia1.ru";
+        }
+        if (n.equals("Россия 24")) {
+            return "Russia24.ru";
+        }
+        if (n.equals("Россия К") || n.equals("Россия Культура")) {
+            return "RussiaK.ru";
+        }
+        if (n.equals("НТВ")) {
+            return "NTV.ru";
+        }
+        if (n.equals("СТС")) {
+            return "STS.ru";
+        }
+        if (n.equals("ТНТ")) {
+            return "TNT.ru";
+        }
+        if (n.equals("ТВ-3")) {
+            return "TV3.ru";
+        }
+        if (n.equals("Пятница!") || n.equals("Пятница")) {
+            return "Friday.ru";
+        }
+        if (n.equals("Домашний")) {
+            return "Domashniy.ru";
+        }
+        if (n.equals("Карусель")) {
+            return "Carousel.ru";
+        }
+        if (n.equals("Пятый канал")) {
+            return "5TV.ru";
+        }
+        if (n.equals("ОТР")) {
+            return "OTR.ru";
+        }
+        if (n.equals("ТВ Центр")) {
+            return "TVC.ru";
+        }
+        if (n.equals("Рен ТВ") || n.equals("РЕН ТВ")) {
+            return "REN.ru";
+        }
+        if (n.equals("Мир")) {
+            return "Mir.ru";
+        }
+        if (n.equals("2x2")) {
+            return "2x2.ru";
+        }
+        if (n.equals("Матч ТВ")) {
+            return "MatchTV.ru";
+        }
+        return null;
+    }
+
+    private String resolveRtb(String url) {
+        try {
+            String id = null;
+            int at = url.indexOf("rtb.drmplay.tv/");
+            if (at >= 0) {
+                id = url.substring(at + "rtb.drmplay.tv/".length());
+            } else {
+                at = url.indexOf("rtb.drmplay.top/");
+                if (at >= 0) {
+                    id = url.substring(at + "rtb.drmplay.top/".length());
+                }
+            }
+            if (id == null) {
+                return null;
+            }
+            int cut = id.indexOf('?');
+            if (cut >= 0) {
+                id = id.substring(0, cut);
+            }
+            id = id.replace("/", "").trim();
+            if (id.isEmpty()) {
+                return null;
+            }
+            String api = "https://rutube.ru/api/play/options/" + id
+                    + "?no_404=true&referer=https%3A%2F%2Frutube.ru&pver=v2&client=wdp&2k=1&av1=1";
+            final StringBuilder sb = new StringBuilder();
+            Net.Response r = Net.fetch(api, Net.headers(
+                            "User-Agent", DRM_UA,
+                            "Accept", "application/json, */*",
+                            "Referer", "https://rutube.ru/"),
+                    8000, 12000, 2L * 1024 * 1024, new Net.BodySink() {
+                        @Override
+                        public void read(InputStream in, Net.Response meta) throws IOException {
+                            byte[] buf = new byte[8192];
+                            int n;
+                            while ((n = in.read(buf)) > 0) {
+                                sb.append(new String(buf, 0, n, "UTF-8"));
+                                if (sb.length() > 2 * 1024 * 1024) {
+                                    break;
+                                }
+                            }
+                        }
+                    });
+            if (!r.ok() || sb.length() == 0) {
+                return null;
+            }
+            Matcher m = Pattern.compile(
+                    "\"live_streams\"\\s*:\\s*\\{\\s*\"hls\"\\s*:\\s*\\[\\s*\\{[^}]*\"url\"\\s*:\\s*\"([^\"]+)\"")
+                    .matcher(sb);
+            if (m.find()) {
+                String u = m.group(1).replace("\\/", "/")
+                        .replace("\\u0026", "&")
+                        .replace("\\u003d", "=")
+                        .replace("\\u003f", "?");
+                return u.startsWith("http") ? u : null;
+            }
+        } catch (Throwable t) {
+            Logx.w("sources", "Rutube: " + t.getClass().getSimpleName());
+        }
+        return null;
+    }
+
+    /**
+     * One-time 0.2.3 migration: remove the DLTV and EBS educational packages
+     * and every channel whose name starts with "Al "/"Al-". New imports are
+     * filtered by {@link com.iptvcollector.util.Categorizer#isBlacklisted};
+     * this pass cleans the catalogue that was already on the device.
+     *
+     * @return number of removed channels
+     */
+    private int migrateJunkV1(SQLiteDatabase db) {
+        if (!KvDao.get(db, "purge_junk_v1", "").isEmpty()) {
+            return 0;
+        }
+        int removed = 0;
+        try {
+            List<Long> ids = new ArrayList<Long>();
+            android.database.Cursor c = db.rawQuery("SELECT id,name FROM channels", null);
+            try {
+                while (c.moveToNext()) {
+                    if (Categorizer.isBlacklisted(c.getString(1), "")) {
+                        ids.add(c.getLong(0));
+                    }
+                }
+            } finally {
+                c.close();
+            }
+            for (Long id : ids) {
+                String[] arg = new String[]{String.valueOf(id)};
+                db.delete("streams", "channel_id=?", arg);
+                removed += db.delete("channels", "id=?", arg);
+            }
+            KvDao.put(db, "purge_junk_v1", "1");
+            if (removed > 0) {
+                Logx.i("engine", "Удалены мусорные каналы (DLTV/EBS/AL): " + removed);
+            }
+        } catch (Throwable ignored) {
+        }
+        return removed;
+    }
+
+    /**
+     * One-time 0.3.1 migration: drop circled/squared provider marks from the
+     * names of channels imported before the import filter existed.
+     *
+     * @return number of renamed channels
+     */
+    private int migrateNameMarkers(SQLiteDatabase db) {
+        if (!KvDao.get(db, "names_markers_v1", "").isEmpty()) {
+            return 0;
+        }
+        int changed = 0;
+        try {
+            List<Long> ids = new ArrayList<Long>();
+            List<String> names = new ArrayList<String>();
+            android.database.Cursor c = db.rawQuery("SELECT id,name FROM channels", null);
+            try {
+                while (c.moveToNext()) {
+                    String old = c.getString(1);
+                    String cleaned = Text.stripMarkers(old);
+                    if (!cleaned.isEmpty() && !cleaned.equals(old)) {
+                        ids.add(c.getLong(0));
+                        names.add(cleaned);
+                    }
+                }
+            } finally {
+                c.close();
+            }
+            for (int i = 0; i < ids.size(); i++) {
+                ContentValues v = new ContentValues();
+                v.put("name", names.get(i));
+                changed += db.update("channels", v, "id=?",
+                        new String[]{String.valueOf(ids.get(i))});
+            }
+            KvDao.put(db, "names_markers_v1", "1");
+            if (changed > 0) {
+                Logx.i("engine", "Убраны служебные метки в названиях: " + changed);
+            }
+        } catch (Throwable ignored) {
+        }
+        return changed;
+    }
+
+    /**
+     * One-time 0.3.3 migration.
+     *
+     * <p>The rule that picks the best duplicate changed: resolution, then
+     * measured latency, then the failure streak, then freshness. The playlist
+     * on disk was built with the older rule, so every channel is re-evaluated
+     * against the streams that already passed a check and gets the best one
+     * promoted; the returned flag then forces one immediate rebuild. The
+     * faster/better mirrors show up without waiting for the next validation
+     * round.</p>
+     */
+    private int migrateQualityOrderV2(SQLiteDatabase db) {
+        if (!KvDao.get(db, "quality_order_v2", "").isEmpty()) {
+            return 0;
+        }
+        int promoted = 0;
+        try {
+            // One ordered pass over the verified streams instead of a query per
+            // channel. A 10k-channel catalogue made the per-channel variant (and
+            // a correlated UPDATE) hold the write lock for minutes on ARMv7,
+            // which also froze /status. The comparison is Quality.isBetterStream,
+            // exactly the rule the runtime uses.
+            Map<Long, long[]> best = new HashMap<Long, long[]>();
+            android.database.Cursor c = db.rawQuery(
+                    "SELECT channel_id,id,height,latency_ms,fail_streak,last_ok FROM streams"
+                            + " WHERE active=1 AND status=1 ORDER BY channel_id,id", null);
+            try {
+                while (c.moveToNext()) {
+                    long channelId = c.getLong(0);
+                    long[] cur = best.get(channelId);
+                    if (cur == null) {
+                        best.put(channelId, new long[]{
+                                c.getLong(1), c.getInt(2), c.getLong(3),
+                                c.getInt(4), c.getLong(5)});
+                    } else if (Quality.isBetterStream(c.getInt(2), c.getLong(3),
+                            c.getInt(4), c.getLong(5),
+                            (int) cur[1], cur[2], (int) cur[3], cur[4])) {
+                        best.put(channelId, new long[]{
+                                c.getLong(1), c.getInt(2), c.getLong(3),
+                                c.getInt(4), c.getLong(5)});
+                    }
+                }
+            } finally {
+                c.close();
+            }
+            db.beginTransaction();
+            try {
+                SQLiteStatement st = db.compileStatement("UPDATE channels"
+                        + " SET preferred_stream_id=? WHERE id=? AND preferred_stream_id<>?");
+                for (Map.Entry<Long, long[]> e : best.entrySet()) {
+                    long id = e.getValue()[0];
+                    st.clearBindings();
+                    st.bindLong(1, id);
+                    st.bindLong(2, e.getKey());
+                    st.bindLong(3, id);
+                    promoted += st.executeUpdateDelete();
+                }
+                db.setTransactionSuccessful();
+            } finally {
+                db.endTransaction();
+            }
+        } catch (Throwable t) {
+            Logx.w("engine", "Пересмотр лучших потоков не удался: "
+                    + t.getClass().getSimpleName());
+        }
+        KvDao.put(db, "quality_order_v2", "1");
+        Logx.i("engine", "Лучший поток выбран заново для " + promoted
+                + " каналов: плейлист пересобирается");
+        return 1;
+    }
+
+    /**
+     * Re-reads assets/builtin.m3u once per installed version. The regular
+     * source refresh runs every 24 hours, so without this a release that adds
+     * HD mirrors would not change anything on an already installed box for a
+     * day. New URLs are marked unchecked inside fetchBuiltin; the caller then
+     * forces one validation pass so they are probed immediately.
+     *
+     * @return number of new streams imported (0 when nothing changed)
+     */
+    private int migrateBuiltinAssets(SQLiteDatabase db) {
+        String version = StatusJson.versionName(context);
+        if (version.isEmpty() || version.equals(KvDao.get(db, "builtin_assets_v", ""))) {
+            return 0;
+        }
+        Source source = SourceDao.byUrl(db, "builtin://extra");
+        int added = source == null ? 0 : fetchBuiltin(db, source);
+        KvDao.put(db, "builtin_assets_v", version);
+        if (added > 0) {
+            Logx.i("engine", "Встроенные ссылки обновлены (" + version + "): "
+                    + added + " новых, проверяются сейчас");
+        }
+        return added;
+    }
+
+    /**
+     * One-time fix for federal channels imported before the federal table knew
+     * them. Such a row can sit in 'international' — «Мир» did — and the clean
+     * playlist switch then hides it both from the playlist and from the health
+     * queue, so its HD mirror is never even probed. Whenever the current name
+     * and tvg-id resolve to a federal slot, the category is rewritten and the
+     * channel is queued for an immediate check.
+     *
+     * @return number of channels repaired
+     */
+    private int migrateFederalCategories(SQLiteDatabase db) {
+        if (!KvDao.get(db, "categories_fed_v1", "").isEmpty()) {
+            return 0;
+        }
+        List<Long> ids = new ArrayList<Long>();
+        android.database.Cursor c = null;
+        try {
+            c = db.rawQuery("SELECT id,name,tvg_id_base FROM channels"
+                    + " WHERE category IS NULL OR category<>'ru_federal'", null);
+            while (c.moveToNext()) {
+                String name = safeStr(c.getString(1));
+                String tvg = safeStr(c.getString(2));
+                if (Federal.indexOf(name, tvg) >= 0) {
+                    ids.add(c.getLong(0));
+                }
+            }
+        } catch (Throwable t) {
+            Logx.w("engine", "Категории федеральных: " + t.getClass().getSimpleName());
+        } finally {
+            if (c != null) {
+                c.close();
+            }
+        }
+        if (!ids.isEmpty()) {
+            db.beginTransaction();
+            SQLiteStatement st = null;
+            try {
+                st = db.compileStatement("UPDATE channels SET category='ru_federal',"
+                        + " is_foreign=0, last_check=0 WHERE id=?");
+                for (int i = 0; i < ids.size(); i++) {
+                    st.clearBindings();
+                    st.bindLong(1, ids.get(i).longValue());
+                    st.execute();
+                }
+                db.setTransactionSuccessful();
+            } catch (Throwable t) {
+                Logx.w("engine", "Возврат федеральных в плейлист: "
+                        + t.getClass().getSimpleName());
+                return 0;
+            } finally {
+                db.endTransaction();
+                if (st != null) {
+                    st.close();
+                }
+            }
+            Logx.i("engine", "Федеральные каналы возвращены в плейлист: " + ids.size()
+                    + " (были скрыты как зарубежные)");
+        }
+        KvDao.put(db, "categories_fed_v1", "1");
+        return ids.size();
+    }
+
+    /**
+     * One-time 0.3.4 retry of federal HD streams. Updates before 0.3.4 could
+     * mark an HD link as failed because the CDN answered with a gzipped
+     * playlist that had no Content-Encoding header, and a failed stream is
+     * never re-probed by the "new links" pass. The stored fail_streak then
+     * kept the SD mirror as the preferred stream forever, which is why the
+     * TV still showed 576p for НТВ, СТС, ТВ-3, Домашний and Мир after the
+     * fix. Every not-yet-working 720p+ stream of a federal channel gets
+     * exactly one more chance.
+     *
+     * @return number of channels queued for a check
+     */
+    private int retryFederalHdOnce(SQLiteDatabase db) {
+        if (!KvDao.get(db, "retry_hq_v4", "").isEmpty()) {
+            return 0;
+        }
+        int queues = 0;
+        int streams = 0;
+        try {
+            // Only streams that are not currently in use are reset, so the
+            // playlist does not lose its federal block while they re-check.
+            // Built-in links are reset regardless of stored height: a curated
+            // link (cdn-dvr.ntv.ru) may have height=0 while showing 1080p.
+            String candidates = "SELECT channel_id FROM streams WHERE active=1 AND status<>1"
+                    + " AND (height>=720 OR source_id IN"
+                    + " (SELECT id FROM sources WHERE kind='builtin'))";
+            queues = db.compileStatement("UPDATE channels SET last_check=0"
+                    + " WHERE category='ru_federal' AND id IN (" + candidates + ")")
+                    .executeUpdateDelete();
+            streams = db.compileStatement("UPDATE streams SET fail_streak=0,"
+                    + " last_checked=0, status=0 WHERE active=1 AND status<>1"
+                    + " AND (height>=720 OR source_id IN (SELECT id FROM sources WHERE kind='builtin'))"
+                    + " AND channel_id IN (SELECT id FROM channels WHERE category='ru_federal')")
+                    .executeUpdateDelete();
+        } catch (Throwable t) {
+            Logx.w("engine", "Перепроверка HD федеральных: " + t.getClass().getSimpleName());
+            return 0;
+        }
+        if (queues > 0) {
+            Logx.i("engine", "HD-потоки федеральных каналов проверяются заново: "
+                    + queues + " каналов, " + streams + " ссылок");
+        }
+        KvDao.put(db, "retry_hq_v4", "1");
+        return queues;
+    }
+
+    /**
+     * One-time 0.3.5 step: category feeds and the global index are enabled
+     * again. The 0.2 filter disabled them to keep the first import small,
+     * but the fresh install they produced carries only a fraction of the
+     * channels the older box shows — the missing sport and documentary
+     * channels live exactly in those lists. The clean-playlist switch still
+     * hides every foreign and religious channel they bring in.
+     *
+     * @return number of sources switched on (0 = nothing to do)
+     */
+    private int migrateSourcesCatV1(SQLiteDatabase db) {
+        if (!KvDao.get(db, "sources_cat_v1", "").isEmpty()) {
+            return 0;
+        }
+        int enabled = 0;
+        try {
+            android.database.Cursor c = db.rawQuery(
+                    "SELECT COUNT(*) FROM sources WHERE kind='m3u'"
+                            + " AND (url LIKE '%/categories/%' OR url LIKE '%/index.m3u%')",
+                    null);
+            if (c.moveToFirst()) {
+                enabled = c.getInt(0);
+            }
+            c.close();
+            db.execSQL("UPDATE sources SET enabled=1 WHERE kind='m3u'"
+                    + " AND (url LIKE '%/categories/%' OR url LIKE '%/index.m3u%')");
+            KvDao.put(db, "sources_cat_v1", "1");
+            Logx.i("sources", "Шаг 0.3.5: категорийные списки и индекс включены ("
+                    + enabled + " источников)");
+        } catch (Throwable t) {
+            Logx.w("sources", "Включение категорий: " + t.getClass().getSimpleName());
+        }
+        return enabled;
+    }
+
+    /**
+     * Replaces dead imgur logos (HTTP 429 from this network) with the first
+     * working alternative iptv-org publishes in logos.json. The document is
+     * cached for a week; the pass touches only channels whose stored logo is
+     * actually broken, at most 300 per cycle.
+     *
+     * <p>The whole lookup table is built once from the document, then the
+     * matching rows are read and updated in two short steps — the first
+     * revision scanned three thousand rows against the eight-megabyte
+     * document inside one write transaction and starved every other
+     * database user for minutes on the Android 6 box.</p>
+     *
+     * @return number of channels whose logo changed
+     */
+    private int fixBlockedLogos(SQLiteDatabase db) {
+        List<Object[]> updates = new ArrayList<Object[]>();
+        android.database.Cursor c = null;
+        try {
+            c = db.rawQuery("SELECT id,tvg_id_base FROM channels"
+                    + " WHERE tvg_id_base<>'' AND (logo LIKE '%imgur%'"
+                    + " OR logo IS NULL OR logo='') LIMIT 300", null);
+            while (c.moveToNext() && updates.size() < 300) {
+                updates.add(new Object[]{Long.valueOf(c.getLong(0)),
+                        safeStr(c.getString(1))});
+            }
+        } catch (Throwable ignored) {
+        } finally {
+            if (c != null) {
+                c.close();
+            }
+        }
+        if (updates.isEmpty()) {
+            return 0;
+        }
+        String json = logosJson(db);
+        if (json.isEmpty()) {
+            return 0;
+        }
+        java.util.Map<String, String> index = Logos.indexInJson(json);
+        if (index.isEmpty()) {
+            return 0;
+        }
+        // keep only the rows the document can actually replace
+        List<Object[]> todo = new ArrayList<Object[]>();
+        for (Object[] row : updates) {
+            String alt = index.get((String) row[1]);
+            if (alt != null && !alt.isEmpty()) {
+                todo.add(new Object[]{row[0], alt});
+            }
+        }
+        if (todo.isEmpty()) {
+            return 0;
+        }
+        int changed = 0;
+        db.beginTransaction();
+        android.database.sqlite.SQLiteStatement st = null;
+        try {
+            st = db.compileStatement("UPDATE channels SET logo=? WHERE id=?");
+            for (Object[] up : todo) {
+                st.clearBindings();
+                st.bindString(1, (String) up[1]);
+                st.bindLong(2, ((Long) up[0]).longValue());
+                changed += st.executeUpdateDelete();
+            }
+            db.setTransactionSuccessful();
+        } catch (Throwable ignored) {
+        } finally {
+            db.endTransaction();
+            if (st != null) {
+                st.close();
+            }
+        }
+        if (changed > 0) {
+            Logx.i("logos", "Логотипы imgur заменены: " + changed);
+        }
+        return changed;
+    }
+
+    /** iptv-org logos.json, cached in files/ for a week. */
+    private String logosJson(SQLiteDatabase db) {
+        File cache = new File(context.getFilesDir(), "logos.json");
+        long now = System.currentTimeMillis();
+        if (cache.exists() && cache.length() > 0
+                && now - cache.lastModified() < 7 * 24 * 3600_000L) {
+            try {
+                return AtomicFiles.readUtf8(cache, 8 * 1024 * 1024);
+            } catch (Throwable ignored) {
+            }
+        }
+        String fresh = Net.getTextBlocking(
+                "https://iptv-org.github.io/api/logos.json",
+                8L * 1024 * 1024, 15000, 30000);
+        if (!fresh.isEmpty() && fresh.length() > 1024) {
+            try {
+                java.io.FileOutputStream out = new java.io.FileOutputStream(cache);
+                try {
+                    out.write(fresh.getBytes("UTF-8"));
+                } finally {
+                    out.close();
+                }
+            } catch (Throwable ignored) {
+            }
+            return fresh;
+        }
+        if (cache.exists() && cache.length() > 0) {
+            // network is down: the stale copy still fixes logos
+            try {
+                return AtomicFiles.readUtf8(cache, 8 * 1024 * 1024);
+            } catch (Throwable ignored) {
+            }
+        }
+        return "";
+    }
+
+    /**
+     * Downloads working remote logos into the local cache so the playlist can
+     * serve them from the box itself. Bounded: 60 per cycle, two downloads in
+     * parallel, raster images only.
+     *
+     * @return number of newly cached files
+     */
+    private int warmLogos(SQLiteDatabase db) {
+        List<Channel> rows = ChannelDao.playlistRows(db, Config.maxPlaylist(context),
+                Config.hideForeign(context));
+        java.util.LinkedHashMap<Long, String> jobs = new java.util.LinkedHashMap<Long, String>();
+        for (Channel ch : rows) {
+            String remote = Text.trim(ch.logo);
+            if (!Logos.cacheable(remote) || Logos.isBlocked(remote)) {
+                continue;
+            }
+            if (LogoStore.cached(context, Logos.keyFor(ch.id)) != null) {
+                continue;
+            }
+            jobs.put(Long.valueOf(ch.id), remote);
+            if (jobs.size() >= 200) {
+                break;
+            }
+        }
+        return LogoStore.warm(context, jobs, 60);
+    }
+
+    /**
+     * One-time 0.2.1 migration.
+     *
+     * <ul>
+     *   <li>channels with a black-screen picture (City Eden) are deleted;</li>
+     *   <li>every channel is re-categorized with the current rules, including
+     *       the foreign sport/docu flag;</li>
+     *   <li>known Russian channels published in Latin are renamed to Cyrillic.</li>
+     * </ul>
+     *
+     * @return number of channels whose category changed
+     */
+    private int migrateCategoriesV2(SQLiteDatabase db) {
+        if (!KvDao.get(db, "categories_v3", "").isEmpty()) {
+            return 0;
+        }
+        int changed = 0;
+        try {
+            // 1) hard blacklist: these channels never show a picture
+            int removed = 0;
+            try {
+                android.database.Cursor bad = db.rawQuery("SELECT id FROM channels WHERE lower(name) LIKE ?",
+                        new String[]{"%city eden%"});
+                List<Long> ids = new ArrayList<Long>();
+                try {
+                    while (bad.moveToNext()) {
+                        ids.add(bad.getLong(0));
+                    }
+                } finally {
+                    bad.close();
+                }
+                for (Long id : ids) {
+                    db.delete("streams", "channel_id=?", new String[]{String.valueOf(id)});
+                    removed += db.delete("channels", "id=?", new String[]{String.valueOf(id)});
+                }
+            } catch (Throwable ignored) {
+            }
+            if (removed > 0) {
+                Logx.i("engine", "Удалены каналы с чёрным экраном: " + removed);
+            }
+            // 2) re-categorize everything, 3) rename to Russian where known
+            List<Object[]> updates = new ArrayList<Object[]>();
+            android.database.Cursor c = db.rawQuery(
+                    "SELECT id,name,group_title,language,category,tvg_id_base FROM channels", null);
+            try {
+                while (c.moveToNext()) {
+                    long id = c.getLong(0);
+                    String original = safeStr(c.getString(1));
+                    String group = safeStr(c.getString(2));
+                    String language = safeStr(c.getString(3));
+                    String old = safeStr(c.getString(4));
+                    String tvgBase = safeStr(c.getString(5));
+                    // native name first: the Cyrillic federal aliases must match
+                    String name = RussianNames.apply(original, tvgBase);
+                    String category = Categorizer.categorize(name, group, language, tvgBase);
+                    if (Federal.indexOf(name, tvgBase) >= 0) {
+                        category = Categories.RU_FEDERAL;
+                    }
+                    int foreign = Categorizer.isForeign(name, group, language, tvgBase)
+                            && (Categories.SPORTS.equals(category)
+                            || Categories.EDU_DOC.equals(category)) ? 1 : 0;
+                    boolean nameChanged = !name.equals(original);
+                    if (!category.equals(old) || foreign != 0 || nameChanged) {
+                        updates.add(new Object[]{category, Integer.valueOf(foreign),
+                                name, Long.valueOf(id)});
+                    }
+                }
+            } finally {
+                c.close();
+            }
+            db.beginTransaction();
+            SQLiteStatement st = null;
+            try {
+                // Compiled once: per-row execSQL re-parses the statement and is
+                // far too slow for a ten-thousand-channel catalogue.
+                st = db.compileStatement(
+                        "UPDATE channels SET category=?, is_foreign=?, name=? WHERE id=?");
+                for (Object[] u : updates) {
+                    st.clearBindings();
+                    st.bindString(1, (String) u[0]);
+                    st.bindLong(2, ((Integer) u[1]).intValue());
+                    st.bindString(3, (String) u[2]);
+                    st.bindLong(4, ((Long) u[3]).longValue());
+                    st.execute();
+                }
+                db.setTransactionSuccessful();
+            } finally {
+                if (st != null) {
+                    st.close();
+                }
+                db.endTransaction();
+            }
+            changed = updates.size();
+            KvDao.put(db, "categories_v3", "1");
+            Logx.i("engine", "Категории 0.2.1: обновлено " + changed + " каналов");
+        } catch (Throwable t) {
+            Logx.e("engine", "Ошибка перекатегоризации: " + t.getClass().getSimpleName());
+        }
+        return changed;
+    }
+
+    private static String safeStr(String s) {
+        return s == null ? "" : s;
+    }
+
+    /**
+     * One-time 0.2.1 fix-up. The first rename pass renamed by name only, so
+     * foreign namesakes ("NTV" from Albania, Turkey, Canada, "TNT" from the
+     * USA, "Channel One" from the USA) became Cyrillic and jumped into the
+     * federal block. This pass restores their Latin names from the tvg-id,
+     * re-categorizes them as foreign and frees their federal slots.
+     *
+     * @return number of channels corrected
+     */
+    private int migrateForeignNameCollisions(SQLiteDatabase db) {
+        if (!KvDao.get(db, "categories_v2g", "").isEmpty()) {
+            return 0;
+        }
+        int changed = 0;
+        try {
+            List<Object[]> updates = new ArrayList<Object[]>();
+            android.database.Cursor c = db.rawQuery(
+                    "SELECT id,name,group_title,language,category,tvg_id_base"
+                            + " FROM channels WHERE tvg_id_base LIKE '%.__'"
+                            + " AND category='ru_federal'", null);
+            try {
+                while (c.moveToNext()) {
+                    String tvgBase = safeStr(c.getString(5));
+                    if (!Federal.isForeignCountry(tvgBase)) {
+                        continue;
+                    }
+                    String current = safeStr(c.getString(1));
+                    String restored = RussianNames.restoreForeign(current, tvgBase);
+                    String group = safeStr(c.getString(2));
+                    String language = safeStr(c.getString(3));
+                    String old = safeStr(c.getString(4));
+                    String category = Categorizer.categorize(restored, group, language, tvgBase);
+                    if (Federal.indexOf(restored, tvgBase) >= 0) {
+                        category = Categories.RU_FEDERAL;
+                    }
+                    int foreign = Categorizer.isForeign(restored, group, language, tvgBase)
+                            && (Categories.SPORTS.equals(category)
+                            || Categories.EDU_DOC.equals(category)) ? 1 : 0;
+                    if (!restored.equals(current) || !category.equals(old)) {
+                        updates.add(new Object[]{category, Integer.valueOf(foreign),
+                                restored, Long.valueOf(c.getLong(0))});
+                    }
+                }
+            } finally {
+                c.close();
+            }
+            db.beginTransaction();
+            SQLiteStatement st = null;
+            try {
+                // slot = 0: a foreign namesake must not keep a reserved slot
+                // in the Russian federal block
+                st = db.compileStatement(
+                        "UPDATE channels SET category=?, is_foreign=?, name=?, slot=0 WHERE id=?");
+                for (Object[] u : updates) {
+                    st.clearBindings();
+                    st.bindString(1, (String) u[0]);
+                    st.bindLong(2, ((Integer) u[1]).intValue());
+                    st.bindString(3, (String) u[2]);
+                    st.bindLong(4, ((Long) u[3]).longValue());
+                    st.execute();
+                }
+                db.setTransactionSuccessful();
+            } finally {
+                if (st != null) {
+                    st.close();
+                }
+                db.endTransaction();
+            }
+            changed = updates.size();
+            KvDao.put(db, "categories_v2g", "1");
+            Logx.i("engine", "Зарубежные тёзки исправлены: " + changed);
+        } catch (Throwable t) {
+            Logx.e("engine", "Ошибка исправления тёзок: " + t.getClass().getSimpleName());
+        }
+        return changed;
+    }
+
+    // ---------------------------------------------------------- source refresh
+
+    public void refreshSources(SQLiteDatabase db, boolean force) {
+        List<Source> sources = SourceDao.enabled(db);
+        // 1) resolve repository / index sources into concrete playlists
+        for (Source s : sources) {
+            if ("github_repo".equals(s.kind)) {
+                expandRepository(db, s, force);
+            } else if ("html".equals(s.kind)) {
+                discoverFromPage(db, s, s.url, s.priority + 1);
+            }
+        }
+        // 2) fetch every concrete playlist
+        for (Source s : SourceDao.enabled(db)) {
+            if ("github_repo".equals(s.kind)) {
+                continue;
+            }
+            fetchSource(db, s, force);
+        }
+        Logx.i("sources", "Источники обработаны: " + SourceDao.enabled(db).size());
+    }
+
+    /**
+     * Keeps the built-in channel list available on devices that were seeded
+     * before it existed. Idempotent, so it runs on every cycle.
+     */
+    private void ensureBuiltinSource(SQLiteDatabase db) {
+        try {
+            if (SourceDao.byUrl(db, "builtin://extra") == null) {
+                SourceDao.insert(db, "builtin://extra", "builtin", true, 1, false,
+                        "", "Встроенные каналы");
+                Logx.i("sources", "Добавлен встроенный список каналов");
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /**
+     * VK Видео publishes official live TV channels as public videos; the
+     * catalog of their ids ships in the APK. The source is seeded on devices
+     * that were set up before it existed.
+     */
+    private void ensureVkSource(SQLiteDatabase db) {
+        try {
+            if (SourceDao.byUrl(db, VkCatalog.SOURCE_URL) == null) {
+                SourceDao.insert(db, VkCatalog.SOURCE_URL, VkCatalog.KIND, true, 2, false,
+                        "", VkCatalog.SOURCE_NAME);
+                Logx.i("sources", "Добавлен источник VK Видео (телеканалы)");
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private int fetchBuiltin(SQLiteDatabase db, Source source) {
+        List<M3uEntry> entries = new ArrayList<M3uEntry>();
+        InputStream in = null;
+        try {
+            in = context.getAssets().open("builtin.m3u");
+            M3uParser parser = new M3uParser();
+            parser.parse(in, new M3uParser.Listener() {
+                @Override
+                public void onEntry(M3uEntry e) {
+                    if (Urls.isHttp(e.url)) {
+                        entries.add(e);
+                    }
+                }
+            });
+            long now = System.currentTimeMillis();
+            if (entries.isEmpty()) {
+                SourceDao.afterFetch(db, source.id, "", "", now, false, "empty-playlist",
+                        source.channelCount);
+                return 0;
+            }
+            int created;
+            int added;
+            db.beginTransaction();
+            ChannelDao.Session session = new ChannelDao.Session(db);
+            try {
+                for (M3uEntry e : entries) {
+                    session.upsert(e, source.id, source.url, now);
+                }
+                db.setTransactionSuccessful();
+            } finally {
+                db.endTransaction();
+                created = session.created;
+                added = session.streamsAdded;
+                session.close();
+            }
+            int channelCount = ChannelDao.sourceChannelCount(db, source.id);
+            SourceDao.afterFetch(db, source.id, "", "", now, true, "", channelCount);
+            // A freshly imported URL must be tested before it can replace the
+            // current stream, and federal channels are at the front of the
+            // check queue once marked unchecked. Without this a new HD mirror
+            // would wait for its channel's regular 24h rotation.
+            if (added > 0) {
+                try {
+                    db.execSQL("UPDATE channels SET last_check=0 WHERE id IN (SELECT DISTINCT"
+                                    + " channel_id FROM streams WHERE source_id=? AND active=1"
+                                    + " AND status=0)",
+                            new Object[]{Long.valueOf(source.id)});
+                } catch (Throwable ignored) {
+                }
+            }
+            Logx.i("sources", "Встроенные каналы: " + entries.size() + " записей, новых "
+                    + created + " каналов, " + added + " ссылок");
+            return added;
+        } catch (Throwable t) {
+            Logx.w("sources", "Встроенный список: " + t.getClass().getSimpleName());
+            return 0;
+        } finally {
+            if (in != null) {
+                try {
+                    in.close();
+                } catch (IOException ignored) {
+                }
+            }
+        }
+    }
+
+    /**
+     * Imports the bundled VK catalog: every live channel is resolved to a
+     * current HLS URL and then upserted like a normal playlist entry, so it
+     * merges with an existing channel instead of creating a duplicate. The
+     * health check later picks the best of the resulting mirrors.
+     */
+    private int fetchVk(SQLiteDatabase db, Source source) {
+        long now = System.currentTimeMillis();
+        VkCatalog.Result vr = VkCatalog.load(context);
+        if (vr.entries.isEmpty()) {
+            SourceDao.afterFetch(db, source.id, "", "", now, false, vr.error,
+                    source.channelCount);
+            Logx.w("vk", "Каталог VK не развёрнут: " + vr.error);
+            return 0;
+        }
+        Map<String, Long> byTvg = new HashMap<String, Long>();
+        Map<String, Long> byName = new HashMap<String, Long>();
+        Cursor c = null;
+        try {
+            c = db.rawQuery("SELECT id,name,tvg_id_base FROM channels", null);
+            while (c.moveToNext()) {
+                long id = c.getLong(0);
+                String name = Text.trim(c.getString(1));
+                String base = Text.lower(Text.trim(c.getString(2)));
+                if (!base.isEmpty() && !byTvg.containsKey(base)) {
+                    byTvg.put(base, Long.valueOf(id));
+                }
+                String nk = Text.nameKey(name);
+                // A VK channel is Russian: matching it by name to a foreign
+                // namesake ("CTV" from India) would give the wrong content.
+                String cc = Text.tvgCountry(base);
+                boolean foreignId = !cc.isEmpty() && !"ru".equals(cc);
+                if (!nk.isEmpty() && !foreignId && !byName.containsKey(nk)) {
+                    byName.put(nk, Long.valueOf(id));
+                }
+            }
+        } catch (Throwable ignored) {
+        } finally {
+            if (c != null) {
+                c.close();
+            }
+        }
+        int matched = 0;
+        int unmatched = 0;
+        int manualAdded = 0;
+        int created;
+        int added;
+        // VK signs every HLS URL with a fresh token, so the same channel gets
+        // a new URL on every pass. Drop the previous mirrors of this source
+        // (except the one currently playing) instead of accumulating one dead
+        // row per channel per refresh.
+        try {
+            db.execSQL("DELETE FROM streams WHERE source_id=? AND id NOT IN"
+                            + " (SELECT preferred_stream_id FROM channels WHERE preferred_stream_id<>0)",
+                    new Object[]{Long.valueOf(source.id)});
+        } catch (Throwable ignored) {
+        }
+        db.beginTransaction();
+        ChannelDao.Session session = new ChannelDao.Session(db);
+        try {
+            for (M3uEntry e : vr.entries) {
+                Long ref = byTvg.get(Text.lower(Text.tvgIdBase(e.tvgId)));
+                if (ref == null) {
+                    ref = byName.get(Text.nameKey(e.name));
+                }
+                if (ref != null) {
+                    matched++;
+                    // The channel is already known: attach the mirror directly,
+                    // so even a two-letter name ("Ю") gets its 1080p stream.
+                    if (ChannelDao.addStream(db, ref.longValue(), e.url, source.id)) {
+                        manualAdded++;
+                    }
+                } else {
+                    unmatched++;
+                    session.upsert(e, source.id, source.url, now);
+                }
+            }
+            db.setTransactionSuccessful();
+        } finally {
+            db.endTransaction();
+            created = session.created;
+            added = session.streamsAdded + manualAdded;
+            session.close();
+        }
+        int channelCount = ChannelDao.sourceChannelCount(db, source.id);
+        SourceDao.afterFetch(db, source.id, "", "", now, true, "", channelCount);
+        if (added > 0) {
+            try {
+                db.execSQL("UPDATE channels SET last_check=0 WHERE id IN (SELECT DISTINCT"
+                                + " channel_id FROM streams WHERE source_id=? AND active=1"
+                                + " AND status=0)",
+                        new Object[]{Long.valueOf(source.id)});
+            } catch (Throwable ignored) {
+            }
+        }
+        Logx.i("vk", "VK: развёрнуто " + vr.resolved + " из " + (vr.resolved + vr.failed)
+                + ", сопоставлено " + matched + ", новых каналов " + created
+                + ", новых ссылок " + added
+                + (unmatched > 0 ? ", без пары " + unmatched : ""));
+        return added;
+    }
+
+    private void fetchSource(final SQLiteDatabase db, Source source, boolean force) {
+        if ("builtin".equals(source.kind)) {
+            fetchBuiltin(db, source);
+            return;
+        }
+        if (VkCatalog.KIND.equals(source.kind)) {
+            fetchVk(db, source);
+            return;
+        }
+        final List<M3uEntry> entries = new ArrayList<M3uEntry>();
+        final StringBuilder html = new StringBuilder();
+        final M3uParser parser = new M3uParser();
+        final String[] parserSummary = {""};
+        final boolean[] looksHtml = {false};
+        Map<String, String> headers = force ? new HashMap<String, String>()
+                : Net.conditional(source.etag, source.lastModified);
+        final boolean drm = "drmplay".equals(source.kind);
+        if (drm) {
+            // The provider frontend rejects the collector user agent and only
+            // answers a browser-like POST carrying a signed form body.
+            headers = new HashMap<String, String>();
+            headers.put("User-Agent", DRM_UA);
+            headers.put("Origin", "http://ott.drm-play.com");
+            headers.put("Referer", "http://ott.drm-play.com/android/lite/");
+            headers.put("Content-Type", "application/x-www-form-urlencoded");
+        }
+        Net.BodySink sink = new Net.BodySink() {
+                        @Override
+                        public void read(InputStream in, Net.Response meta) throws IOException {
+                            String ct = Net.normalizeContentType(meta.contentType);
+                            if (ct.contains("text/html") || ct.contains("application/json")) {
+                                looksHtml[0] = true;
+                                ByteArrayOutputStream bos = new ByteArrayOutputStream(32768);
+                                byte[] buf = new byte[8192];
+                                int n;
+                                int total = 0;
+                                while ((n = in.read(buf)) > 0) {
+                                    bos.write(buf, 0, n);
+                                    total += n;
+                                    if (total >= INDEX_MAX_BYTES) {
+                                        break;
+                                    }
+                                }
+                                html.append(new String(bos.toByteArray(), "UTF-8"));
+                                return;
+                            }
+                            M3uParser.ParseResult pr = parser.parse(in,
+                                    new M3uParser.Listener() {
+                                        @Override
+                                        public void onEntry(M3uEntry e) {
+                                            if (entries.size() >= MAX_ENTRIES_PER_SOURCE) {
+                                                return;
+                                            }
+                                            if (Text.trim(e.displayName()).length() > 120) {
+                                                e.name = Text.oneLine(e.displayName(), 120);
+                                            }
+                                            if (!Urls.isHttp(e.url)) {
+                                                return;
+                                            }
+                                            entries.add(e);
+                                        }
+                                    });
+                            parserSummary[0] = pr.summary();
+                            if (pr.looksLikeHtml) {
+                                looksHtml[0] = true;
+                            }
+                        }
+                    };
+        try {
+            Net.Response r = drm
+                    ? Net.fetchPostRaw(source.url, headers, drmPlayBody().getBytes("UTF-8"),
+                        Config.connectTimeoutMs(context), Config.readTimeoutMs(context),
+                        SOURCE_MAX_BYTES, sink)
+                    : Net.fetch(source.url, headers,
+                        Config.connectTimeoutMs(context), Config.readTimeoutMs(context),
+                        SOURCE_MAX_BYTES, sink);
+            long now = System.currentTimeMillis();
+            if (r.notModified()) {
+                SourceDao.afterFetch(db, source.id, source.etag, source.lastModified, now, true,
+                        "", source.channelCount);
+                Logx.i("sources", "Без изменений: " + Text.hostOf(source.url));
+                return;
+            }
+            if (!r.ok()) {
+                SourceDao.afterFetch(db, source.id, source.etag, source.lastModified, now, false,
+                        r.describe(), source.channelCount);
+                SourceDao.bumpFailure(db, source.id, r.describe());
+                Logx.w("sources", "Ошибка источника " + Text.hostOf(source.url) + ": "
+                        + r.describe());
+                return;
+            }
+            if (looksHtml[0] || (entries.isEmpty() && html.length() > 0)) {
+                // page with links instead of a playlist
+                int found = discoverFromPage(db, source, source.url, source.priority + 1);
+                if (!"github_repo".equals(source.kind) && !"html".equals(source.kind)) {
+                    // remember the source is actually an index page
+                    db.execSQL("UPDATE sources SET kind='html' WHERE id=?",
+                            new Object[]{Long.valueOf(source.id)});
+                }
+                SourceDao.afterFetch(db, source.id, r.etag, r.lastModified, now, true,
+                        found > 0 ? "" : "no-playlists-in-page", source.channelCount);
+                if (found == 0) {
+                    Logx.w("sources", "Индексная страница без плейлистов: "
+                            + Text.hostOf(source.url));
+                }
+                return;
+            }
+            if (entries.isEmpty()) {
+                SourceDao.afterFetch(db, source.id, source.etag, source.lastModified, now, false,
+                        "empty-playlist", source.channelCount);
+                Logx.w("sources", "Пустой плейлист: " + Text.hostOf(source.url));
+                return;
+            }
+            if (drm) {
+                resolveDrmEntries(entries);
+            }
+            int created;
+            int added;
+            int inserted;
+            db.beginTransaction();
+            ChannelDao.Session session = new ChannelDao.Session(db);
+            try {
+                for (M3uEntry e : entries) {
+                    session.upsert(e, source.id, source.url, now);
+                }
+                db.setTransactionSuccessful();
+            } finally {
+                db.endTransaction();
+                created = session.created;
+                added = session.streamsAdded;
+                inserted = session.entriesAccepted;
+                session.close();
+            }
+            int channelCount = ChannelDao.sourceChannelCount(db, source.id);
+            if (added > 0) {
+                // Newly resolved mirrors must be probed before the next regular
+                // rotation, otherwise a fresh 720p/1080p URL waits for a day.
+                try {
+                    db.execSQL("UPDATE channels SET last_check=0 WHERE id IN (SELECT DISTINCT"
+                                    + " channel_id FROM streams WHERE source_id=? AND active=1"
+                                    + " AND status=0)",
+                            new Object[]{Long.valueOf(source.id)});
+                } catch (Throwable ignored) {
+                }
+            }
+            SourceDao.afterFetch(db, source.id, r.etag, r.lastModified, now, true, "", channelCount);
+            Logx.i("sources", Text.hostOf(source.url) + ": " + entries.size() + " записей, новых "
+                    + created + " каналов, " + added + " ссылок за "
+                    + (r.latencyMs / 1000) + " с");
+        } catch (Throwable t) {
+            SourceDao.bumpFailure(db, source.id, t.getClass().getSimpleName());
+            Logx.w("sources", "Сбой источника " + Text.hostOf(source.url) + ": "
+                    + t.getClass().getSimpleName());
+        } finally {
+            entries.clear();
+            html.setLength(0);
+        }
+    }
+
+    // ------------------------------------------------------------ discovery
+
+    private void expandRepository(SQLiteDatabase db, Source source, boolean force) {
+        String[] ownerRepo = parseGithub(source.url);
+        if (ownerRepo == null) {
+            SourceDao.bumpFailure(db, source.id, "not-a-github-repository");
+            return;
+        }
+        String owner = ownerRepo[0];
+        String repo = ownerRepo[1];
+        Set<String> candidates = new LinkedHashSet<String>();
+
+        // 1) GitHub API: files in the repository root
+        String api = "https://api.github.com/repos/" + owner + "/" + repo + "/contents/";
+        String json = Net.getTextBlocking(api, 2 * 1024 * 1024, 10000, 15000);
+        Matcher dm = DOWNLOAD_URL.matcher(json);
+        while (dm.find() && candidates.size() < MAX_DISCOVERED) {
+            String u = dm.group(1);
+            if (M3U_HINT.matcher(u).find()) {
+                candidates.add(u);
+            }
+        }
+        // 2) GitHub Pages index
+        if (candidates.isEmpty()) {
+            candidates.addAll(discoverLinks("https://" + owner + ".github.io/" + repo + "/",
+                    repo));
+        }
+        // 3) published site root filtered by repository name
+        if (candidates.isEmpty()) {
+            candidates.addAll(discoverLinks("https://" + owner + ".github.io/", repo));
+        }
+        // 4) README links
+        if (candidates.isEmpty()) {
+            String readme = Net.getTextBlocking(
+                    "https://raw.githubusercontent.com/" + owner + "/" + repo + "/HEAD/README.md",
+                    512 * 1024, 10000, 15000);
+            if (!readme.isEmpty()) {
+                candidates.addAll(extractM3uLinks(readme,
+                        "https://raw.githubusercontent.com/" + owner + "/" + repo + "/HEAD/"));
+            }
+        }
+        int added = 0;
+        for (String url : candidates) {
+            if (SourceDao.byUrl(db, url) == null) {
+                long id = SourceDao.insert(db, url, "m3u", true, source.priority + 1, true,
+                        source.url, url);
+                if (id > 0) {
+                    added++;
+                }
+            }
+        }
+        long now = System.currentTimeMillis();
+        if (added > 0) {
+            SourceDao.afterFetch(db, source.id, source.etag, source.lastModified, now, true, "",
+                    added);
+            Logx.i("sources", "Репозиторий " + owner + "/" + repo + ": найдено " + added
+                    + " плейлистов");
+        } else {
+            db.execSQL("UPDATE sources SET last_fetch=?, last_error=? WHERE id=?",
+                    new Object[]{Long.valueOf(now), "no-playlists-in-repository",
+                            Long.valueOf(source.id)});
+            Logx.w("sources", "В репозитории " + owner + "/" + repo
+                    + " нет опубликованных плейлистов (используются прямые ссылки)");
+        }
+    }
+
+    private int discoverFromPage(SQLiteDatabase db, Source source, String pageUrl, int priority) {
+        String page = Net.getTextBlocking(pageUrl, INDEX_MAX_BYTES,
+                Config.connectTimeoutMs(context), Config.readTimeoutMs(context));
+        if (page.isEmpty()) {
+            return 0;
+        }
+        Set<String> links = extractM3uLinks(page, pageUrl);
+        int added = 0;
+        for (String url : links) {
+            if (SourceDao.byUrl(db, url) == null) {
+                long id = SourceDao.insert(db, url, "m3u", true, priority, true, pageUrl, url);
+                if (id > 0) {
+                    added++;
+                }
+            }
+        }
+        return added;
+    }
+
+    private List<String> discoverLinks(String pageUrl, String repoFilter) {
+        String page = Net.getTextBlocking(pageUrl, INDEX_MAX_BYTES,
+                Config.connectTimeoutMs(context), Config.readTimeoutMs(context));
+        List<String> out = new ArrayList<String>();
+        if (page.isEmpty()) {
+            return out;
+        }
+        Set<String> links = extractM3uLinks(page, pageUrl);
+        for (String u : links) {
+            if (repoFilter == null || repoFilter.isEmpty() || u.contains("/" + repoFilter + "/")) {
+                out.add(u);
+            }
+            if (out.size() >= MAX_DISCOVERED) {
+                break;
+            }
+        }
+        return out;
+    }
+
+    private Set<String> extractM3uLinks(String page, String baseUrl) {
+        Set<String> out = new LinkedHashSet<String>();
+        Matcher m = HREF.matcher(page);
+        while (m.find() && out.size() < MAX_DISCOVERED) {
+            String ref = m.group(1).trim();
+            if (!M3U_HINT.matcher(ref).find()) {
+                continue;
+            }
+            String abs = Urls.resolve(baseUrl, ref);
+            if (abs != null && Urls.isHttp(abs)) {
+                out.add(abs);
+            }
+        }
+        return out;
+    }
+
+    private String[] parseGithub(String url) {
+        if (url == null) {
+            return null;
+        }
+        String s = url.trim();
+        if (!s.toLowerCase(java.util.Locale.ROOT).contains("github.com")) {
+            return null;
+        }
+        try {
+            java.net.URI u = new java.net.URI(s);
+            String[] parts = u.getPath().split("/");
+            if (parts.length < 3) {
+                return null;
+            }
+            String owner = parts[1];
+            String repo = parts[2];
+            if (repo.endsWith(".git")) {
+                repo = repo.substring(0, repo.length() - 4);
+            }
+            if (owner.isEmpty() || repo.isEmpty()) {
+                return null;
+            }
+            return new String[]{owner, repo};
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    // ------------------------------------------------------------- validation
+
+    public static final class ValidateResult {
+        public int checked;
+        public int available;
+        public int remaining;
+    }
+
+    public ValidateResult validate(SQLiteDatabase db, int budget, boolean onlyUnavailable) {
+        ValidateResult out = new ValidateResult();
+        long now = System.currentTimeMillis();
+        long before = now - (onlyUnavailable
+                ? Config.retryHours(context) * 3600_000L
+                : Config.validateHours(context) * 3600_000L);
+        List<Channel> batch = ChannelDao.due(db, before, budget, onlyUnavailable,
+                Config.hideForeign(context));
+        if (batch.isEmpty() && onlyUnavailable) {
+            batch = ChannelDao.due(db, before, budget, false, Config.hideForeign(context));
+        }
+        if (batch.isEmpty()) {
+            Logx.i("check", "Очередь проверок пуста");
+            return out;
+        }
+        StreamChecker checker = new StreamChecker(Config.connectTimeoutMs(context),
+                Config.readTimeoutMs(context));
+        StreamChecker.setProbeTimeout(Config.connectTimeoutMs(context));
+        int concurrency = Config.concurrency(context);
+        ExecutorService pool = Executors.newFixedThreadPool(concurrency, new ThreadFactory() {
+            @Override
+            public Thread newThread(Runnable r) {
+                Thread t = new Thread(r, "stream-check");
+                t.setDaemon(true);
+                return t;
+            }
+        });
+        int done = 0;
+        int ok = 0;
+        int replaced = 0;
+        int probed = 0;
+        try {
+            List<CheckJob> jobs = new ArrayList<CheckJob>();
+            for (Channel ch : batch) {
+                Stream target = null;
+                if (ch.streamId > 0 && !ch.streamUrl.isEmpty()) {
+                    target = StreamDao.byId(db, ch.streamId);
+                }
+                if (target == null) {
+                    target = StreamDao.best(db, ch.id, 0);
+                }
+                if (target == null) {
+                    // no stream rows: keep the channel but mark it checked
+                    ChannelDao.afterCheck(db, ch.id, now, false, 0, ch.failStreak,
+                            ChannelDao.STATUS_UNKNOWN);
+                    done++;
+                    continue;
+                }
+                CheckJob job = new CheckJob();
+                job.channel = ch;
+                job.stream = target;
+                jobs.add(job);
+            }
+            List<Future<StreamChecker.Result>> futures =
+                    new ArrayList<Future<StreamChecker.Result>>(jobs.size());
+            for (final CheckJob job : jobs) {
+                futures.add(pool.submit(new Callable<StreamChecker.Result>() {
+                    @Override
+                    public StreamChecker.Result call() {
+                        return checker.check(job.stream.url);
+                    }
+                }));
+            }
+            int chunk = 0;
+            for (int i = 0; i < jobs.size(); i++) {
+                CheckJob job = jobs.get(i);
+                StreamChecker.Result res;
+                try {
+                    res = futures.get(i).get();
+                } catch (Exception e) {
+                    res = new StreamChecker.Result();
+                    res.reason = "check-failed";
+                }
+                boolean channelOk = applyResult(db, job, res, checker);
+                done++;
+                if (channelOk) {
+                    ok++;
+                }
+                // alternative stream discovery on failure (one candidate per run)
+                if (!res.ok) {
+                    Alternative alt = tryAlternative(db, job, checker);
+                    if (alt.changed) {
+                        replaced++;
+                        channelOk = alt.ok;
+                    }
+                }
+                chunk++;
+                if (chunk >= 100) {
+                    chunk = 0;
+                    int total = ChannelDao.total(db);
+                    int avail = ChannelDao.countByStatus(db, ChannelDao.STATUS_OK);
+                    Logx.progress("Проверка каналов: " + done + "/" + jobs.size()
+                            + ", доступно " + avail + " из " + total);
+                    if (ok > 0) {
+                        generatePlaylist();
+                    }
+                }
+            }
+            probed = probeUntested(db, batch, checker, pool, now);
+        } catch (Throwable t) {
+            Logx.e("check", "Сбой проверки: " + t.getClass().getSimpleName());
+        } finally {
+            pool.shutdownNow();
+        }
+        if (ok > 0 || done > 0) {
+            generatePlaylist();
+        }
+        out.checked = done;
+        out.available = ok;
+        out.remaining = ChannelDao.countDue(db, before, onlyUnavailable,
+                Config.hideForeign(context));
+        Logx.i("check", "Проверено " + done + " каналов, доступно " + ok
+                + (replaced > 0 ? ", заменено ссылок: " + replaced : "")
+                + (probed > 0 ? ", новых ссылок проверено: " + probed : "")
+                + (out.remaining > 0 ? ", в очереди ещё " + out.remaining : ""));
+        return out;
+    }
+
+    /**
+     * Never-tested mirrors probed in one pass. The regular queue only ever
+     * looks at a channel's current stream, so a better HD mirror imported from
+     * a new source would otherwise wait forever; a couple per channel, capped,
+     * keeps the extra work small.
+     */
+    private static final int MAX_UNTESTED_PROBES = 80;
+
+    private int probeUntested(SQLiteDatabase db, List<Channel> batch, StreamChecker checker,
+                              ExecutorService pool, long now) {
+        List<CheckJob> probes = new ArrayList<CheckJob>();
+        for (Channel ch : batch) {
+            if (probes.size() >= MAX_UNTESTED_PROBES) {
+                break;
+            }
+            for (Stream s : StreamDao.untested(db, ch.id, 2)) {
+                CheckJob job = new CheckJob();
+                job.channel = ch;
+                job.stream = s;
+                probes.add(job);
+                if (probes.size() >= MAX_UNTESTED_PROBES) {
+                    break;
+                }
+            }
+        }
+        if (probes.isEmpty()) {
+            return 0;
+        }
+        List<Future<StreamChecker.Result>> futures =
+                new ArrayList<Future<StreamChecker.Result>>(probes.size());
+        for (final CheckJob job : probes) {
+            futures.add(pool.submit(new Callable<StreamChecker.Result>() {
+                @Override
+                public StreamChecker.Result call() {
+                    return checker.check(job.stream.url);
+                }
+            }));
+        }
+        int tested = 0;
+        int logged = 0;
+        for (int i = 0; i < probes.size(); i++) {
+            CheckJob job = probes.get(i);
+            StreamChecker.Result res;
+            try {
+                res = futures.get(i).get();
+            } catch (Exception e) {
+                continue;
+            }
+            tested++;
+            if (!res.ok) {
+                StreamDao.recordFail(db, job.stream.id, 0, now, Config.failThreshold(context));
+                if (logged < 8) {
+                    logged++;
+                    Logx.i("check", "Новая ссылка не работает для «"
+                            + Text.oneLine(job.channel.name, 50) + "»: "
+                            + Text.oneLine(res.summary(), 80) + " — "
+                            + Text.oneLine(job.stream.url, 70));
+                }
+                continue;
+            }
+            StreamDao.recordOk(db, job.stream.id, res.latencyMs, res.contentType, res.hls,
+                    res.height, now);
+            Stream best = StreamDao.bestHd(db, job.channel.id);
+            if (best == null) {
+                continue;
+            }
+            ChannelDao.promoteStream(db, job.channel.id, best.id, now);
+            if (best.id == job.stream.id) {
+                Logx.i("check", "Новая ссылка лучше текущей для «"
+                        + Text.oneLine(job.channel.name, 50) + "»"
+                        + (Quality.label(best.height).isEmpty() ? ""
+                        : " (" + Quality.label(best.height) + ")") + ": "
+                        + Text.oneLine(best.url, 80));
+            }
+        }
+        if (tested > 0) {
+            Logx.i("check", "Проверено новых ссылок: " + tested);
+        }
+        return tested;
+    }
+
+    private static final class CheckJob {
+        Channel channel;
+        Stream stream;
+    }
+
+    private static final class Alternative {
+        boolean changed;
+        boolean ok;
+    }
+
+    private boolean applyResult(SQLiteDatabase db, CheckJob job, StreamChecker.Result res,
+                               StreamChecker checker) {
+        long now = System.currentTimeMillis();
+        if (res.reason != null && res.reason.startsWith("stale-window")) {
+            Logx.w("check", "Битое окно плейлиста у «"
+                    + Text.oneLine(job.channel.name, 50) + "»: самый старый сегмент уже удалён");
+        } else if (res.reason != null && res.reason.startsWith("static:")) {
+            Logx.w("check", "Стоп-кадр без звука у «"
+                    + Text.oneLine(job.channel.name, 50) + "»: " + res.reason);
+        } else if (res.reason != null && res.reason.startsWith("placeholder-playlist")) {
+            Logx.w("check", "Заглушка вместо эфира у «"
+                    + Text.oneLine(job.channel.name, 50) + "»: " + res.reason);
+        }
+        int threshold = res.slow ? 2 : Config.failThreshold(context);
+        if (res.ok) {
+            StreamDao.recordOk(db, job.stream.id, res.latencyMs, res.contentType, res.hls,
+                    res.height, now);
+            ChannelDao.afterCheck(db, job.channel.id, now, true, job.stream.id, 0,
+                    ChannelDao.STATUS_OK);
+            // HD preference: among verified streams keep the 1080p/720p/HD one
+            Stream hd = StreamDao.bestHd(db, job.channel.id);
+            if (hd != null && hd.id != job.stream.id) {
+                ChannelDao.promoteStream(db, job.channel.id, hd.id, now);
+                String label = com.iptvcollector.util.Quality.label(hd.height);
+                Logx.i("check", "HD-вариант выбран для «"
+                        + Text.oneLine(job.channel.name, 50) + "»"
+                        + (label.isEmpty() ? "" : " (" + label + ")") + ": "
+                        + Text.oneLine(hd.url, 80));
+            }
+            return true;
+        }
+        StreamDao.recordFail(db, job.stream.id,
+                res.hardFail ? Math.max(0, threshold - 1) : job.stream.failStreak,
+                now, threshold);
+        int streak = res.hardFail ? threshold : job.stream.failStreak + 1;
+        int okCount = StreamDao.okCount(db, job.channel.id);
+        int status;
+        if (okCount > 0) {
+            status = ChannelDao.STATUS_OK;
+        } else if (com.iptvcollector.util.Backoff.shouldMarkUnavailable(streak, threshold)) {
+            status = ChannelDao.STATUS_UNAVAILABLE;
+        } else if (job.channel.status == ChannelDao.STATUS_UNAVAILABLE) {
+            status = ChannelDao.STATUS_UNAVAILABLE;
+        } else {
+            status = ChannelDao.STATUS_UNKNOWN;
+        }
+        ChannelDao.afterCheck(db, job.channel.id, now, false, job.stream.id, streak, status);
+        if (res.hardFail) {
+            Logx.w("check", "Плеер не откроет HTTPS («" + Text.oneLine(job.channel.name, 45)
+                    + "»): сертификат не принят системным хранилищем");
+        } else if (streak == threshold) {
+            Logx.w("check", "Канал недоступен: " + Text.oneLine(job.channel.name, 60) + " ("
+                    + res.reason + ")");
+        }
+        return false;
+    }
+
+    /** Looks for a different URL of the same channel; never invents URLs. */
+    private Alternative tryAlternative(SQLiteDatabase db, CheckJob job, StreamChecker checker) {
+        Alternative alt = new Alternative();
+        try {
+            List<Stream> candidates = StreamDao.forChannel(db, job.channel.id);
+            int tried = 0;
+            for (Stream cand : candidates) {
+                if (cand.id == job.stream.id || !cand.active) {
+                    continue;
+                }
+                if (tried >= 3) {
+                    break;
+                }
+                tried++;
+                StreamChecker.Result r = checker.check(cand.url);
+                long now = System.currentTimeMillis();
+                if (r.ok) {
+                    StreamDao.recordOk(db, cand.id, r.latencyMs, r.contentType, r.hls,
+                            r.height, now);
+                    ChannelDao.promoteStream(db, job.channel.id, cand.id, now);
+                    alt.changed = true;
+                    alt.ok = true;
+                    Logx.i("check", "Замена ссылки для «" + Text.oneLine(job.channel.name, 50)
+                            + "»: " + Text.oneLine(cand.url, 80) + " (старая сохранена)");
+                    return alt;
+                } else {
+                    StreamDao.recordFail(db, cand.id, cand.failStreak, now,
+                            Config.failThreshold(context));
+                }
+            }
+        } catch (Throwable t) {
+            Logx.w("check", "Замена невозможна: " + t.getClass().getSimpleName()
+                    + ": " + Text.oneLine(String.valueOf(t.getMessage()), 80));
+        }
+        return alt;
+    }
+
+    // --------------------------------------------------------------- playlist
+
+    public PlaylistGenerator.Result generatePlaylist() {
+        return new PlaylistGenerator(context).generate();
+    }
+
+    public boolean epgNow() {
+        return new EpgManager(context).refresh(true);
+    }
+}

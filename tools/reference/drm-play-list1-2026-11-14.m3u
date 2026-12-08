@@ -1,0 +1,840 @@
+#EXTM3U
+#EXTINF:0 group-title="Общие",Первый канал
+http://rtb.drmplay.tv/c58f502c7bb34a8fcdd976b221fca292
+#EXTINF:0 group-title="Общие",Первый канал HD
+https://oko.drmplay.tv/e412a204-8c42-4ae9-88a7-ed1cdad8e9f7
+#EXTINF:0 group-title="Общие",Россия 1 HD
+https://live.smotrim.ru/vgtrk/0/russia1-hd/index.m3u8
+#EXTINF:0 group-title="Общие",Россия
+https://oko.drmplay.tv/6400f275-f3a0-48aa-82ad-a7f15f4cb322
+#EXTINF:0 group-title="Общие",Россия 24 HD
+https://live.smotrim.ru/vgtrk/0/russia24-hd/1080p.m3u8
+#EXTINF:0 group-title="Общие",Россия 24
+https://oko.drmplay.tv/f7ec0c7f-00da-4cc3-8090-07c497359228
+#EXTINF:0 group-title="Общие",Россия Культура HD
+https://live.smotrim.ru/vgtrk/0/kultura-hd/track_105_319a299f/chunklist.m3u8
+#EXTINF:0 group-title="Общие",Россия Культура
+https://oko.drmplay.tv/ad270832-e1cc-407d-b78e-eb5bc2588ba7
+#EXTINF:0 group-title="Общие",РТР-Планета Европа
+https://stream.smotrim.ru/hls/planeta_rtr_euro/playlist.m3u8?entity=channel&id=510&sign=5c0ac65d75140fac2fd938d77c92138d
+#EXTINF:0 group-title="Общие",РТР-Планета Азия
+https://stream.smotrim.ru/hls/planeta_rtr_asia/playlist.m3u8?entity=channel&id=511&sign=d1fe06cd922b67e412719536998fa43d
+#EXTINF:0 group-title="Общие",РТР-Планета СНГ
+https://stream.smotrim.ru/hls/planeta_rtr_sng/playlist.m3u8?entity=channel&id=512&sign=2abaa592de074d65809a10b6bacc4410
+#EXTINF:0 group-title="Общие",РТР-Планета Америка
+https://stream.smotrim.ru/hls/planeta_rtr_usa/playlist.m3u8?entity=channel&id=513&sign=3ac5d8e2db71ef7fc3d4becbff7512d8
+#EXTINF:0 group-title="Общие",НТВ HD
+https://cdn.ntv.ru/ntv0_hd/tracks-v1a1/mono.m3u8
+#EXTINF:0 group-title="Общие",НТВ
+http://rtb.drmplay.tv/c37cd74192c6bc3d6cd6077c0c4fd686
+#EXTINF:0 group-title="Общие",Пятый канал HD
+https://oko.drmplay.tv/26aec41a-0eb7-4ea3-ba97-bbf945fb862c
+#EXTINF:0 group-title="Общие",РЕН ТВ HD
+https://oko.drmplay.tv/3692964e-032c-4f95-86a5-1f902cf168e7
+#EXTINF:0 group-title="Общие",РЕН ТВ
+http://24htv.platform24.tv/v2/channels/4834/stream?access_token
+#EXTINF:0 group-title="Общие",ТВЦ HD
+http://24htv.platform24.tv/v2/channels/5740/stream?access_token
+#EXTINF:0 group-title="Общие",ТВЦ
+https://tvc-hls.cdnvideo.ru/tvc-res/smil:vd9221_2.smil/playlist.m3u8
+#EXTINF:0 group-title="Общие",Звезда HD
+https://tvchannelstream1.tvzvezda.ru/cdn/tvzvezda/playlist_hdhigh.m3u8
+#EXTINF:0 group-title="Общие",Звезда
+http://rtb.drmplay.tv/5ab908fccfac5bb43ef2b1e4182256b0
+#EXTINF:0 group-title="Общие",ТВ3 HD
+https://oko.drmplay.tv/1b5dc5a4-0a69-4527-9733-46ae90f34aa9
+#EXTINF:0 group-title="Общие",ТВ-3
+http://rtb.drmplay.tv/7bf12d9c050f9a7ef3728db5730432ae
+#EXTINF:0 group-title="Общие",Домашний HD
+https://oko.drmplay.tv/24d4c8d6-46f4-4f41-b238-ce4c6cb01781
+#EXTINF:0 group-title="Общие",Домашний
+http://24htv.platform24.tv/v2/channels/5037/stream?access_token
+#EXTINF:0 group-title="Общие",Пятница HD
+https://oko.drmplay.tv/ffa9ec99-3b70-49bc-bb10-7b37d02e7222
+#EXTINF:0 group-title="Общие",Пятница
+http://rtb.drmplay.tv/9f87a9a0cecbe773be6fddcbd93585ac
+#EXTINF:0 group-title="Общие",Суббота HD
+http://rtb.drmplay.tv/310744c10a5809da38aa445c952976da
+#EXTINF:0 group-title="Общие",СТС HD
+https://oko.drmplay.tv/ce77474b-6ea1-46d3-977d-3fa2f6c86968
+#EXTINF:0 group-title="Общие",ТНТ HD
+https://oko.drmplay.tv/6d23dc6a-33ec-4f62-b8af-bebf483864d4
+#EXTINF:0 group-title="Общие",ТНТ
+http://rtb.drmplay.tv/546602986e6a424d74d594876ddb3f04
+#EXTINF:0 group-title="Общие",ТНТ4 HD
+https://oko.drmplay.tv/96e0af40-64f4-49bf-b084-fdeaec6498b5
+#EXTINF:0 group-title="Общие",ТНТ4
+http://rtb.drmplay.tv/c801a7087e29a097192d74c270fbc6c1
+#EXTINF:0 group-title="Общие",Че
+https://oko.drmplay.tv/46f3e79f-67dd-415d-a6e9-48dd442b13d2
+#EXTINF:0 group-title="Общие",ОТР HD
+https://oko.drmplay.tv/cde42747-f01f-479e-93d2-6114a9b1c1df
+#EXTINF:0 group-title="Общие",ОТР
+http://rtb.drmplay.tv/faa934385b83f9e8a92f5484defae5fa
+#EXTINF:0 group-title="Новости" ,РБК
+http://online.video.rbc.ru/online2/rbctv_1080p/index.m3u8
+#EXTINF:0 group-title="Новости",Вместе-РФ
+https://qcpdqumitwf.a.trbcdn.net/livemastersrt/pr4mw_lvie-vmesterf-srt.smil/playlist.m3u8
+#EXTINF:0 group-title="Новости" ,Известия
+https://igi-hls.cdnvideo.ru/igi/igi_tcode/tracks-v1a1/mono.ts.m3u8
+#EXTINF:0 group-title="Новости" ,Мир
+http://hls.mirtv.cdnvideo.ru/mirtv-parampublish/mirtv_2500/playlist.m3u8
+#EXTINF:0 group-title="Новости",МИР 24
+http://hls.mirtv.cdnvideo.ru/mirtv-parampublish/mir24_2500/playlist.m3u8
+#EXTINF:0 group-title="Новости",ТАСС
+https://tass-hls.servicecdn.ru/httpstreamer/tass-loop-main.stream/playlist.m3u8
+#EXTINF:0 group-title="Новости",Союзный
+https://oko.drmplay.tv/2be599e2-4458-41d0-8e31-40f97bffdc80
+#EXTINF:0 group-title="Новости",Соловьёв Live
+https://stream.smotrim.ru/hls/solovievlive/playlist.m3u8?entity=channel&id=292&sign=83652f1317ad220efe74a7606d9a7f37
+#EXTINF:0 group-title="Религия",Царьград
+http://rtb.drmplay.tv/91815da4edb167b5bd617bae490e57da
+#EXTINF:0 group-title="Религия",Радость моя
+https://radm.mediacdn.ru/cdn/radost/playlist.m3u8
+#EXTINF:0 group-title="Религия",СПАС
+https://tvspas.mediacdn.ru/cdn/spas/playlist.m3u8
+#EXTINF:0 group-title="Религия" ,Союз
+https://hls-tvsoyuz.cdnvideo.ru/tvsoyuz/soyuz/playlist.m3u8
+#EXTINF:0 group-title="Религия",Музсоюз
+https://hls-tvsoyuz.cdnvideo.ru/tvsoyuz2/muzsoyuz.6fw0-58xp-acts-esy0/playlist.m3u8
+#EXTINF:0 group-title="Религия",Три ангела
+https://hls.tv.3angels.ru/stream.m3u8
+#EXTINF:0 group-title="Религия",ТБВ
+https://bv.mediacdn.ru/cdn/blagvest/playlist.m3u8
+#EXTINF:0 group-title="Кино и сериалы",Смотрим Честный детектив
+https://live-vgtrksmotrim.cdnvideo.ru/vgtrksmotrim/smotrim-live-01.smil/playlist.m3u8
+#EXTINF:0 group-title="Кино и сериалы",Смотрим 100% Любовь
+https://stream.smotrim.ru/hls3/fasttv01/playlist_1.m3u8
+#EXTINF:0 group-title="Кино и сериалы",Смотрим 100% Факты
+https://stream.smotrim.ru/hls3/fasttv06/playlist_1.m3u8
+#EXTINF:0 group-title="Кино и сериалы",Смотрим 100% Классика
+https://stream.smotrim.ru/hls3/fasttv03/playlist_1.m3u8
+#EXTINF:0 group-title="Кино и сериалы",Смотрим 100% Мужское
+https://stream.smotrim.ru/hls3/fasttv02/playlist_1.m3u8
+#EXTINF:0 group-title="Кино и сериалы",Смотрим 100% Праздник
+https://stream.smotrim.ru/hls3/fasttv04/playlist_1.m3u8
+#EXTINF:0 group-title="Кино и сериалы",Смотрим 100% Детское
+https://stream.smotrim.ru/hls3/fasttv05/playlist_1.m3u8
+#EXTINF:0 group-title="Кино и сериалы",День Победы
+https://oko.drmplay.tv/a750cc67-1d8a-458d-a6ab-953e51a98556
+#EXTINF:0 group-title="Кино и сериалы",Патриот
+https://oko.drmplay.tv/2b8dc791-2e64-4b7e-bdd5-991567941254
+#EXTINF:-1 group-title="Кино и сериалы",Trash HD
+http://24htv.platform24.tv/v2/channels/4830/stream?access_token
+#EXTINF:0 group-title="Кино и сериалы",Киножелезо
+http://rtb.drmplay.tv/4965b7b928c4a143d708ab424be01d37
+#EXTINF:0 group-title="Кино и сериалы",Кинолаффка
+http://rtb.drmplay.tv/3b7d1499da9396462bfd17282d758d30
+#EXTINF:0 group-title="Кино и сериалы",КИНО и ЖИЗНЬ
+http://rtb.drmplay.tv/09e51eefa939595a4ac67182c6fb3e4e
+#EXTINF:0 group-title="Кино и сериалы",AMAZON PRIME VIDEO MEN'S CLUB
+http://rtb.drmplay.tv/99f8f1d827641b766de62fe9023642fa
+#EXTINF:group-title="Кино и сериалы",AMAZON PRIME VIDEO ROMANCE
+http://rtb.drmplay.tv/7758ac4d77fac95e187144ee2c8b368d
+#EXTINF:group-title="Кино и сериалы",EPIC MEDIA
+http://rtb.drmplay.tv/0ed0696149c131d3a7349372d730d4e6
+#EXTINF:group-title="Кино и сериалы",EPIC MEDIA Love
+http://rtb.drmplay.tv/21f3993ed8291b70208aa06c982c731f
+#EXTINF:group-title="Кино и сериалы",ВСЕЛЕННАЯ ГАРРИ ПОТТЕРА
+http://rtb.drmplay.tv/f6a3656e5ef574982994ddf2e5003341
+#EXTINF:group-title="Кино и сериалы",ВСЕЛЕННАЯ ЗВЕЗДНЫХ ВОЙН
+http://rtb.drmplay.tv/dcd36c7833f9431e6e6c902515c6c3ac
+#EXTINF:group-title="Кино и сериалы",ВСЕЛЕННАЯ ВЛАСТЕЛИНА КОЛЕЦ 
+http://rtb.drmplay.tv/6f99d2a36810a41acc8f66af25441ae3
+#EXTINF:group-title="Кино и сериалы",ВСЕЛЕННАЯ DC 
+http://rtb.drmplay.tv/31cd70d4054fbbde3b169d9a6972515c
+#EXTINF:group-title="Кино и сериалы",ВСЕЛЕННАЯ MARVEL 
+http://rtb.drmplay.tv/3abeb7577fd38ac4b8130bb8e03418f2
+#EXTINF:group-title="Кино и сериалы",FX Life 
+http://rtb.drmplay.tv/f27b804a6f805cb66ff83d4930bd17ff
+#EXTINF:group-title="Кино и сериалы",FX
+http://rtb.drmplay.tv/bcf8e82a331067e567f765d65ed52b21
+#EXTINF:0 group-title="Кино и сериалы",НТВ Хит
+https://cdn.ntv.ru/th_hit/playlist.m3u8
+#EXTINF:0 group-title="Кино и сериалы",НТВ Сериал
+https://cdn.ntv.ru/th_serial/playlist.m3u8
+#EXTINF:-1 group-title="Кино и сериалы" tvg-logo="https://cdn2-static.ntv.ru/home/schedule/2025/20250926/sp_vert_live8.jpg",НТВ Сериалы Скорая помощь
+https://cdn-dvr.ntv.ru/Skoraja_pomosh/index.m3u8
+#EXTINF:-1 group-title="Кино и сериалы" tvg-logo="https://cdn2-static.ntv.ru/home/schedule/2025/20250926/pes_live_vert.jpg",НТВ Сериалы Пёс
+https://cdn-dvr.ntv.ru/Pes/index.m3u8
+#EXTINF:-1 group-title="Кино и сериалы" tvg-logo="https://cdn2-static.ntv.ru/home/schedule/2025/20250926/1st_otdel_vert_live.jpg",НТВ Сериалы Первый отдел
+https://cdn-dvr.ntv.ru/Perviy_otdel/index.m3u8
+#EXTINF:-1 group-title="Кино и сериалы" tvg-logo="https://cdn2-static.ntv.ru/home/schedule/2025/20250926/shef_vert_live_1.jpg",НТВ Сериалы Шеф
+https://cdn-dvr.ntv.ru/Shef/index.m3u8
+#EXTINF:-1 group-title="Кино и сериалы" tvg-logo="https://cdn2-static.ntv.ru/home/schedule/2025/20250926/nevs_black_live3.jpg",НТВ Сериалы Невский
+https://cdn-dvr.ntv.ru/Nevskiy/index.m3u8
+#EXTINF:-1 group-title="Кино и сериалы" tvg-logo="https://cdn2-static.ntv.ru/home/schedule/2025/20251021/balabol_vse_vert.jpg",НТВ Сериалы Балабол
+https://cdn-dvr.ntv.ru/Balabol/index.m3u8
+#EXTINF:-1 group-title="Кино и сериалы" tvg-logo="https://cdn2-static.ntv.ru/home/schedule/2025/20251021/5minut_vert.jpg",НТВ Сериалы Пять минут тишины
+https://cdn-dvr.ntv.ru/5_minut_tishiny/index.m3u8
+#EXTINF:-1 group-title="Кино и сериалы" tvg-logo="https://cdn2-static.ntv.ru/home/schedule/2025/20251021/5minut_vert.jpg",НТВ Сериалы Первый отдел
+https://cdn-dvr.ntv.ru/Perviy_otdel/index.m3u8
+#EXTINF:-1 group-title="Кино и сериалы" tvg-logo="https://cdn2-static.ntv.ru/home/schedule/2025/20251021/5minut_vert.jpg",НТВ Сериалы Следствие вели...
+https://cdn-dvr.ntv.ru/sledstvie/index.m3u8
+#EXTINF:0 group-title="Развлекательные",НТВ Право
+https://cdn.ntv.ru/th_pravo/playlist.m3u8
+#EXTINF:0 group-title="Развлекательные",НТВ Стиль
+https://cdn.ntv.ru/th_style/playlist.m3u8
+#EXTINF:0 group-title="Познавательные",Большая Азия
+https://live-bigasia.cdnvideo.ru/bigasia/bigasia.smil/playlist.m3u8
+#EXTINF:0 group-title="Познавательные",Звезда Плюс
+https://tvzvezda.bonus-tv.ru/cdn/zvezdaplus/tracks-v1a1/mono.ts.m3u8
+#EXTINF:-1  group-title="Познавательные",Русская История
+https://oko.drmplay.tv/0fa89b9d-06bb-4e30-ab53-ba1ff88f3c03
+#EXTINF:-1  group-title="Познавательные",The Explorers
+https://oko.drmplay.tv/0e2fe8e2-b07d-4074-8e7a-3c0983297aac
+#EXTINF:-1  group-title="Познавательные",Мир Вокруг
+https://oko.drmplay.tv/527aa29b-c2e1-484a-87a2-a8a7fe73cb2e
+#EXTINF:group-title="Познавательные",Ратник
+http://rtb.drmplay.tv/13b0320238d7938a2deffb4065068986
+#EXTINF:group-title="Познавательные",National Geographic
+http://rtb.drmplay.tv/2619fc295c16585ef018041d88f14db0
+#EXTINF:group-title="Познавательные",NatGeo Wild
+http://rtb.drmplay.tv/c11af26c0ab831ce6c37a4888056479b
+#EXTINF:group-title="Познавательные",Discovery
+http://rtb.drmplay.tv/6422d62f7e1f87bc3aec45b462cd89ea
+#EXTINF:group-title="Познавательные",Travel Channel
+http://rtb.drmplay.tv/4196566bc9c3b7b854074ad1a9a2db36
+#EXTINF:group-title="Познавательные",TLC
+http://rtb.drmplay.tv/7c3d1a4cc0b4dff1176aa2dbb0b90000
+#EXTINF:group-title="Познавательные",Animal Planet
+http://rtb.drmplay.tv/4004c8f6817b9ae1bd0d418905ae2b02
+#EXTINF:group-title="Познавательные",Нано ТВ
+http://24htv.platform24.tv/v2/channels/352/stream?access_token
+#EXTINF:group-title="Познавательные",Нано ТВ HD
+http://24htv.platform24.tv/v2/channels/3769/stream?access_token
+#EXTINF:group-title="Познавательные",Оружие
+http://24htv.platform24.tv/v2/channels/366/stream?access_token
+#EXTINF:0 group-title="Музыка",1HD Music Television
+https://oko.drmplay.tv/19c4a165-70f9-41d3-b073-8f6523d9c588
+#EXTINF:0 group-title="Музыка",AIVA
+http://24htv.platform24.tv/v2/channels/4309/stream?access_token
+#EXTINF:0 group-title="Музыка",BRIDGE
+https://oko.drmplay.tv/69ca8f25-5194-4f6a-b52e-e9e314d11cf1
+#EXTINF:0 group-title="Музыка",BRIDGE CLASSIC
+https://oko.drmplay.tv/8a585b10-876c-4365-a762-306c54cc3543
+#EXTINF:0 group-title="Музыка",BRIDGE DELUXE
+https://oko.drmplay.tv/9daa4fab-23c1-427c-9529-a8ac9894566d
+#EXTINF:0 group-title="Музыка",BRIDGE HITS
+https://oko.drmplay.tv/3b332813-112a-42c9-802b-29bcd597e58e
+#EXTINF:0 group-title="Музыка",BRIDGE ROCK
+https://oko.drmplay.tv/340367e1-0989-44b8-9870-50483ac87435
+#EXTINF:0 group-title="Музыка",BRIDGE РУССКИЙ ХИТ
+https://oko.drmplay.tv/65b29dc2-f447-4936-ad3a-e5b23e0d00e8
+#EXTINF:0 group-title="Музыка",BRIDGE ФРЭШ
+https://oko.drmplay.tv/efa2ab1b-24fc-4b35-bd2b-1e7dbfcfbd6e
+#EXTINF:0 group-title="Музыка",BRIDGE ШЛЯГЕР
+https://oko.drmplay.tv/bc8c9be4-a347-4e7f-973e-96ef1a5b4540
+#EXTINF:0 group-title="Музыка",BRIDGE ЭТНО
+https://oko.drmplay.tv/e6de6438-889a-464b-816f-2b8415f4d7ce
+#EXTINF:0 group-title="Музыка",Clubbing TV
+https://oko.drmplay.tv/ca59d700-6ed2-4b25-ad21-eb06fa30a668
+#EXTINF:0 group-title="Музыка",FON Music
+https://tntm.mediacdn.ru/cdn/tntmusic/playlist.m3u8
+#EXTINF:0 group-title="Музыка",MUSICBOX GOLD
+https://oko.drmplay.tv/e3dc3ffc-73dc-4e5d-957a-cdf3d8d07f85
+#EXTINF:0 group-title="Музыка",RUSSIAN MUSICBOX
+https://oko.drmplay.tv/89991bc8-5254-4831-996e-254b6c9a1889
+#EXTINF:0 group-title="Музыка",VIVA Russia HD
+http://rtb.drmplay.tv/f712ae5ff3db23ec09b3674133d44daa
+#EXTINF:0 group-title="Музыка",Kronehit TV
+http://rtb.drmplay.tv/bc1b811349f526188c839d377913e16a
+#EXTINF:0 group-title="Музыка",ММТВ
+http://rtb.drmplay.tv/965a025e4ebbaf0957415f80c6de8534
+#EXTINF:0 group-title="Музыка",Trace Urban
+https://oko.drmplay.tv/b5fc6812-4079-42b9-a76d-8b914766928c
+#EXTINF:0 group-title="Музыка",Жара
+http://24htv.platform24.tv/v2/channels/3734/stream?access_token
+#EXTINF:0 group-title="Музыка",Муз-ТВ
+http://rtb.drmplay.tv/df6fe73494a26f74da51573fd97b9baa
+#EXTINF:0 group-title="Музыка",Музыка Live
+https://oko.drmplay.tv/daad8310-a24a-4ac6-9737-f428b90113ab
+#EXTINF:0 group-title="Музыка",РУ.ТВ
+https://oko.drmplay.tv/a3de25fd-4d95-4d20-90e8-3351c44b3b8f
+#EXTINF:0 group-title="Музыка",Шансон-ТВ
+https://oko.drmplay.tv/b2c777da-cb7b-4fda-84a8-43297b89be38
+#EXTINF:0 group-title="Спорт",NBA TV
+http://rtb.drmplay.tv/d01241e9fd2bc2d65dbf6d74cca02f89
+#EXTINF:0 group-title="Спорт",NHL
+http://rtb.drmplay.tv/7a485ef5da9fe50ba939f36ca3e6ed96
+#EXTINF:0 group-title="Спорт",NHL Network
+http://rtb.drmplay.tv/4266247d1ad0f1fea9f151b20c5fd4c7
+#EXTINF:0 group-title="Спорт",NFL Network
+http://rtb.drmplay.tv/179c2a4900d9f5090a66d724bab88a5b
+#EXTINF:0 group-title="Спорт",Red Bull TV
+http://rtb.drmplay.tv/45b30eef1b89857182b03db2c25631d9
+#EXTINF:0 group-title="Спорт",SKY SPORTS MIX
+http://rtb.drmplay.tv/a8983f2de47db830f6a6977cb71a13df
+#EXTINF:0 group-title="Спорт",SKY SPORTS GOLF
+http://rtb.drmplay.tv/a7a17d6b994f02a80aebd69435266b58
+#EXTINF:0 group-title="Спорт",SKY SPORTS PREMIER LEAGUE
+http://rtb.drmplay.tv/e5bacac3b8e730791d4cab20ae81cd8f
+#EXTINF:0 group-title="Спорт",SKY SPORTS RACING
+http://rtb.drmplay.tv/362d68a2d5d5b48dbf23522573e64d57
+#EXTINF:0 group-title="Спорт",SKY SPORTS CRICKET
+http://rtb.drmplay.tv/7c13a51576b9ff2601f08f5d57dd5169
+#EXTINF:0 group-title="Спорт",SKY SPORTS TENNIS
+http://rtb.drmplay.tv/5f5dc9d64b43dfc740e92f2bdf2b0d38
+#EXTINF:0 group-title="Спорт",TNT SPORTS 1
+http://rtb.drmplay.tv/3aa782bace452e7c4b9f81d767512147
+#EXTINF:0 group-title="Спорт",SportsGrid
+http://rtb.drmplay.tv/afc3073ec3efc6cb70c88ce6acaf4344
+#EXTINF:0 group-title="Спорт",Unbeaten US
+http://rtb.drmplay.tv/efc2833169ec20a3ea61197714bea6ab
+#EXTINF:0 group-title="Спорт",beIN SPORTS XTRA Español
+http://rtb.drmplay.tv/05550e441b09aeec53e60de66b6c47bf
+#EXTINF:0 group-title="Спорт" ref="https://bl.video.matchtv.ru/",Матч ТВ
+http://bl.video.matchtv.ru/media/playlist/free_d46d0cf1712c0542ec7fd4f0808f600a_hd/17_89756005/1080/e6bef86de8a133cd7b27deb040758a00/4796141934.m3u8
+#EXTINF:0 group-title="Спорт" ref="https://bl.video.matchtv.ru/",МАТЧ! Планета
+https://bl.video.matchtv.ru/media/playlist/free_04fc20484b40a76bf33b537081ec7bf3/17_72438189/576/6863fd17014b627e6f0027d538646428/2208978000.m3u8
+#EXTINF:0 group-title="Спорт" ref="https://bl.video.matchtv.ru/",Матч! Страна
+https://bl.video.matchtv.ru/media/playlist/free_d10054e3245839377104585927f08479/17_72477605/1080/e59fd6ff6bcd963c255273eb25e5c38f/2208978000.m3u8
+#EXTINF:0 group-title="Спорт" ref="https://bl.video.matchtv.ru/", МАТЧ! Арена HD
+https://bl.video.matchtv.ru/media/start/free_71390440925/17_9a32d7c6e26c38cbf12eac3bdb76849c/d8cce72bad07fda5aaedf37638469aad/4828076680.m3u8
+#EXTINF:0 group-title="Спорт" ref="https://bl.video.matchtv.ru/",Матч! Игра HD
+https://bl.video.matchtv.ru/media/start/free_71462918530/17_76666997491217f4514cc1c9316ab99d/3d25552e7b937d09c299d041de13433d/4828076680.m3u8
+#EXTINF:0 group-title="Спорт" ref="https://bl.video.matchtv.ru/",Матч! Страна HD
+https://bl.video.matchtv.ru/media/start/free_71245485715/17_72477605/282f0b5f2d94038f259b5e8493a3a4c7/4828076680.m3u8
+#EXTINF:0 group-title="Спорт" ref="https://bl.video.matchtv.ru/",Матч! Боец HD
+https://bl.video.matchtv.ru/media/start/free_71317963320/17_6a6ffd269d21331c36923698e5058dff/d1bf7e60eb90958ed76d6ebcd56039a3/4828076680.m3u8
+#EXTINF:0 group-title="Спорт",Бокс ТВ
+https://oko.drmplay.tv/6b6b8c2b-1201-4aa1-8964-0e1964244323
+#EXTINF:0 group-title="Спорт",Старт 
+https://oko.drmplay.tv/7eab9cad-200a-4dd4-8697-ed613f9aaf67
+#EXTINF:0 group-title="Спорт",Старт Триумф 
+https://oko.drmplay.tv/fd8f25e2-0278-4016-ac02-049bd43d27cd
+#EXTINF:0 group-title="Спорт",Старт Баскет 
+https://oko.drmplay.tv/b718d2ac-6466-4867-bf0a-b56654950d85
+#EXTINF:0 group-title="Спорт",ТВ Спорт 
+https://oko.drmplay.tv/db2b4d19-2c8a-4fb0-b560-3fbc1335ce4f
+#EXTINF:0 group-title="Спорт",Мяч 
+https://oko.drmplay.tv/da21a462-c0ec-4dfc-8f67-f54444ebe204
+#EXTINF:0 group-title="Спорт",Хоккей ТВ 
+https://oko.drmplay.tv/57ad3482-ad31-4166-b827-beb7cae72252
+#EXTINF:0 group-title="Спорт",Trace Sport Stars 
+https://oko.drmplay.tv/0219eb4b-c476-45ba-b68f-716cca000209
+#EXTINF:0 group-title="Спорт",Беларусь 5
+https://ngtrk.dc.beltelecom.by/ngtrk/_definst_/smil:belarus5/playlist.m3u8
+#EXTINF:-1  group-title="Детские",Ani
+https://oko.drmplay.tv/5eec0355-49b0-4a77-bd28-961952e1702d
+#EXTINF:-1  group-title="Детские",BABY TIME
+https://oko.drmplay.tv/2398f4c1-d486-434d-b84a-1fa8693454f3
+#EXTINF:-1  group-title="Детские",CARTOON Classics
+https://oko.drmplay.tv/ff9e40d4-b796-4303-aa50-9ff614eda77f
+#EXTINF:-1  group-title="Детские",Duck TV
+https://oko.drmplay.tv/16d77bde-2fab-4d90-935a-f5aa5ff8c42e
+#EXTINF:-1  group-title="Детские",Kids TV
+https://oko.drmplay.tv/7712e22e-12bc-41f0-bdca-c2aac2030720
+#EXTINF:-1  group-title="Детские",Sumiko HD
+https://oko.drmplay.tv/c0f2acc9-5a5d-40c4-8911-b81084018c5f
+#EXTINF:-1  group-title="Детские",В гостях у сказки
+https://oko.drmplay.tv/fb7047d6-2b76-4890-8270-b8af1fc461f2
+#EXTINF:-1  group-title="Детские",Детский
+https://oko.drmplay.tv/541049ca-b60f-440c-ae91-cbc757d6f29f
+#EXTINF:-1  group-title="Детские",Детский Мир HD
+https://oko.drmplay.tv/77f2bb2a-3ec5-45b4-852d-34d597fc1803
+#EXTINF:-1  group-title="Детские",КиноМульт
+https://oko.drmplay.tv/aba49760-0719-45c7-a618-ed6b34a463fe
+#EXTINF:-1  group-title="Детские",Мама
+https://oko.drmplay.tv/a1e801bb-87ff-4e20-bb55-d813990837e4
+#EXTINF:-1  group-title="Детские",Мульт
+https://oko.drmplay.tv/2200d97d-beb4-495c-a7f0-b90abc50214d
+#EXTINF:-1  group-title="Детские",Мультиландия
+https://oko.drmplay.tv/96df2c4f-d6ce-49e0-90ea-28b1d0a8b9e3
+#EXTINF:-1  group-title="Детские",Мультимузыка
+https://oko.drmplay.tv/529fc395-1f63-49b7-a375-24bf19d3e72c
+#EXTINF:-1  group-title="Детские",Рыжий
+https://oko.drmplay.tv/d8be0235-5be7-40ce-8ee6-e90dc6806d84
+#EXTINF:-1  group-title="Детские",Смайлик
+https://oko.drmplay.tv/4809cc84-7614-456a-b877-591224b2d79e
+#EXTINF:-1  group-title="Детские",Солнце
+https://oko.drmplay.tv/e98ee120-9ad6-441c-87cb-bbe8882d1ec9
+#EXTINF:-1  group-title="Детские",СуперГерои
+https://oko.drmplay.tv/72dec78c-deba-411b-bf8f-a28f93417eb2
+#EXTINF:-1  group-title="Детские",Тип-Топ HD
+https://oko.drmplay.tv/fda7d45f-99b6-4306-83dd-b65a40a252f3
+#EXTINF:-1  group-title="Детские",Чижик HD
+https://oko.drmplay.tv/8dda6526-5401-46ea-8853-d2273b0e69b1
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Первый канал
+https://zabava-htlive.cdn.ngenix.net/hls/CH_1TVSD/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Первый канал (+1)
+https://rt-vlg-saratov-htlive.cdn.ngenix.net/hls/CH_R03_OTT_VLG_SARATOV_1TV/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Первый канал (+2)
+https://rt-ural-ekt-htlive.cdn.ngenix.net/hls/CH_R03_OTT_1TV_EKT/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Первый канал (+3)
+https://rt-sib-omsk-htlive.cdn.ngenix.net/hls/CH_R03_OTT_SIB_OMSK_1TV_OMSKOBL/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Первый канал (+4)
+http://zabava-htlive.cdn.ngenix.net/hls/CH_1TVSD_4/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Первый канал (+5)
+http://zabava-htlive.cdn.ngenix.net/hls/CH_1TVSD_5/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Первый канал (+6)
+http://zabava-htlive.cdn.ngenix.net/hls/CH_1TVSD_6/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Первый канал (+7)
+https://s97982.cdn.ngenix.net/hls/CH_R27_1TV/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Первый канал (+8)
+http://zabava-htlive.cdn.ngenix.net/hls/CH_1TVSD_8/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Первый канал (+9)
+https://s14131.cdn.ngenix.net/hls/CH_R41_OTT_DV_KAM_1TV/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",НТВ
+http://zabava-htlive.cdn.ngenix.net/hls/CH_NTV/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",НТВ (+2)
+http://zabava-htlive.cdn.ngenix.net/hls/CH_NTV_2/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",НТВ (+4)
+http://zabava-htlive.cdn.ngenix.net/hls/CH_NTV_4/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",НТВ (+7)
+http://zabava-htlive.cdn.ngenix.net/hls/CH_NTV_7/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",РЕН ТВ
+http://zabava-htlive.cdn.ngenix.net/hls/CH_RENTV/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",РЕН ТВ (+2)
+http://zabava-htlive.cdn.ngenix.net/hls/CH_RENTV_2/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Рен ТВ +4
+http://zabava-htlive.cdn.ngenix.net/hls/CH_RENTV_4/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Рен ТВ +7
+http://zabava-htlive.cdn.ngenix.net/hls/CH_RENTV_7/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Россия 1
+https://zabava-htlive.cdn.ngenix.net/hls/CH_RUSSIA1/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Россия 1 (+1)
+https://rt-vlg-saratov-htlive.cdn.ngenix.net/hls/CH_R04_OTT_VLG_SARATOV_ROSSIA1/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Россия 1 (+2)
+https://zabava-htlive.cdn.ngenix.net/hls/CH_RUSSIA1_2/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Россия 1 (+3)
+https://rt-sib-omsk-htlive.cdn.ngenix.net/hls/CH_R04_OTT_SIB_OMSK_ROSSIA1_OMSKOBL/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Россия 1 (+4)
+https://zabava-htlive.cdn.ngenix.net/hls/CH_RUSSIA1_4/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Россия 1 (+5)
+https://rt-sib-irk-htlive.cdn.ngenix.net/hls/CH_R04_OTT_SIB_IRK_ROSSIA1/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Россия 1 (+6)
+https://zabava-htlive.cdn.ngenix.net/hls/CH_RUSSIA1_7/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Россия 1 (+7)
+https://s97982.cdn.ngenix.net/hls/CH_R27_1TV/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Россия 1 (+8)
+https://s20441.cdn.ngenix.net/hls/CH_R49_OTT_DV_MGDN_ROSSIA1/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Россия 1 (+9)
+https://s14131.cdn.ngenix.net/hls/CH_R41_OTT_DV_KAM_ROSSIA1/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Россия 24
+http://zabava-htlive.cdn.ngenix.net/hls/CH_RUSSIA24/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Россия К
+http://zabava-htlive.cdn.ngenix.net/hls/CH_RUSSIAK/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Россия К (+2)
+http://zabava-htlive.cdn.ngenix.net/hls/CH_RUSSIAK_2/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Россия К (+4)
+http://zabava-htlive.cdn.ngenix.net/hls/CH_RUSSIAK_4/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Россия К (+7)
+http://zabava-htlive.cdn.ngenix.net/hls/CH_RUSSIAK_7/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",ТНТ
+http://zabava-htlive.cdn.ngenix.net/hls/CH_TNT/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",ТНТ (+2)
+http://zabava-htlive.cdn.ngenix.net/hls/CH_TNT_2/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",ТНТ (+4)
+http://zabava-htlive.cdn.ngenix.net/hls/CH_TNT_4/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",ТНТ (+7)
+http://zabava-htlive.cdn.ngenix.net/hls/CH_TNT_7/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",ТНТ4
+http://zabava-htlive.cdn.ngenix.net/hls/CH_TNT4/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp},ТНТ4 (+2)
+https://s25617.cdn.ngenix.net/mdrm/CH_TNT4_2/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp},ТНТ4 (+4)
+https://s25617.cdn.ngenix.net/mdrm/CH_TNT4_4/variant.m3u8	
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp},ТНТ4 (+7)
+https://s25617.cdn.ngenix.net/mdrm/CH_TNT4_7/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",2x2
+http://zabava-htlive.cdn.ngenix.net/hls/CH_2X2/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",2x2 (+2)
+http://zabava-htlive.cdn.ngenix.net/hls/CH_2X2_2/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",2x2 (+4)
+http://zabava-htlive.cdn.ngenix.net/hls/CH_2X2_4/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",2x2 (+7)
+http://zabava-htlive.cdn.ngenix.net/hls/CH_2X2_7/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",СОЛНЦЕ
+http://zabava-htlive.cdn.ngenix.net/hls/CH_DISNEY/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",СОЛНЦЕ (+2)
+http://zabava-htlive.cdn.ngenix.net/hls/CH_DISNEY_2/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",СОЛНЦЕ (+4)
+http://zabava-htlive.cdn.ngenix.net/hls/CH_DISNEY_4/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",СОЛНЦЕ (+7)
+http://zabava-htlive.cdn.ngenix.net/hls/CH_DISNEY_7/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Пятница
+http://zabava-htlive.cdn.ngenix.net/hls/CH_PYATNIZZA/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}" tvg-id="piatnica-pl2",Пятница! (+2)
+https://zabava-htlive.cdn.ngenix.net/hls/CH_FRIDAY_2/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}" tvg-id="piatnica-pl4",Пятница! (+4)
+https://zabava-htlive.cdn.ngenix.net/hls/CH_PYATNIZZA_4/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}" tvg-id="piatnica-pl5",Пятница! (+5)
+http://zabava-htlive.cdn.ngenix.net/hls/CH_PYATNIZZA_4/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}" tvg-id="piatnica-pl7",Пятница! (+7)
+https://zabava-htlive.cdn.ngenix.net/hls/CH_FRIDAY_7/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Пятый канал
+http://zabava-htlive.cdn.ngenix.net/hls/CH_5TV/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Пятый канал (+2)
+http://zabava-htlive.cdn.ngenix.net/hls/CH_5TV_2/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}" tvg-id="5kanal-ru-pl4",Пятый канал (+4)
+https://zabava-htlive.cdn.ngenix.net/hls/CH_5TV_4/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}" tvg-id="5kanal-ru-pl7",Пятый канал (+7)
+https://zabava-htlive.cdn.ngenix.net/hls/CH_5TV_7/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",СТС
+http://zabava-htlive.cdn.ngenix.net/hls/CH_STS/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",СТС (+2)
+http://zabava-htlive.cdn.ngenix.net/hls/CH_STS_2/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",СТС (+4)
+http://zabava-htlive.cdn.ngenix.net/hls/CH_STS_4/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",СТС (+7)
+http://zabava-htlive.cdn.ngenix.net/hls/CH_STS_7/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",СТС Love
+http://zabava-htlive.cdn.ngenix.net/hls/CH_STSLOVE/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Суббота
+https://zabava-htlive.cdn.ngenix.net/hls/CH_SUPER/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Суббота (+2)
+https://zabava-htlive.cdn.ngenix.net/hls/CH_SUPER_2/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Суббота (+4)
+https://zabava-htlive.cdn.ngenix.net/hls/CH_SUPER_4/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Суббота (+7)
+https://zabava-htlive.cdn.ngenix.net/hls/CH_SUPER_7/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",ТВ Центр
+http://zabava-htlive.cdn.ngenix.net/hls/CH_TVC/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}" tvg-id="2038",ТВ Центр (+2)
+https://zabava-htlive.cdn.ngenix.net/hls/CH_TVC_2/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",ТВЦ +4
+https://zabava-htlive.cdn.ngenix.net/hls/CH_TVC_4/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",ТВЦ +7
+https://zabava-htlive.cdn.ngenix.net/hls/CH_TVC_7/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",ТВ3
+http://zabava-htlive.cdn.ngenix.net/hls/CH_TV3/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",ТВ3 (+2)
+http://zabava-htlive.cdn.ngenix.net/hls/CH_TV3_2/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",ТВ3 (+4)
+http://zabava-htlive.cdn.ngenix.net/hls/CH_TV3_4/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",ТВ3 (+7)
+http://zabava-htlive.cdn.ngenix.net/hls/CH_TV3_7/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Че
+http://zabava-htlive.cdn.ngenix.net/hls/CH_PERETZ/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Че! (+2)
+https://rt-ural-chel-htlive.cdn.ngenix.net/hls/CH_R02_OTT_PERETZ/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Че! (+4)
+https://zabava-htlive.cdn.ngenix.net/hls/CH_CHE_4/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Че! (+7)
+http://zabava-htlive.cdn.ngenix.net/hls/CH_PERETZ_7/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Ю
+http://zabava-htlive.cdn.ngenix.net/hls/CH_U/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Ю (+2)
+https://zabava-htlive.cdn.ngenix.net/hls/CH_U_2/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Ю (+4)
+http://zabava-htlive.cdn.ngenix.net/hls/CH_U_4/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Ю (+7)
+http://zabava-htlive.cdn.ngenix.net/hls/CH_U_7/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Домашний
+http://zabava-htlive.cdn.ngenix.net/hls/CH_DOMASHNIY/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Домашний +2
+https://zabava-htlive.cdn.ngenix.net/hls/CH_DOMASHNY_2/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Домашний +4
+https://zabava-htlive.cdn.ngenix.net/hls/CH_DOMASHNIY_4/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Домашний +7
+https://zabava-htlive.cdn.ngenix.net/hls/CH_DOMASHNY_7/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Звезда
+http://zabava-htlive.cdn.ngenix.net/hls/CH_ZVEZDA/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Звезда (+2)
+http://zabava-htlive.cdn.ngenix.net/hls/CH_ZVEZDA_2/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Звезда (+4)
+http://zabava-htlive.cdn.ngenix.net/hls/CH_ZVEZDA_4/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Звезда (+7)
+http://zabava-htlive.cdn.ngenix.net/hls/CH_ZVEZDA_7/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Карусель
+http://zabava-htlive.cdn.ngenix.net/hls/CH_KARUSEL/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}" tvg-id="karusel-pl2",Карусель (+2)
+http://zabava-htlive.cdn.ngenix.net/hls/CH_KARUSEL_2/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}" tvg-id="karusel-pl4",Карусель (+4)
+http://zabava-htlive.cdn.ngenix.net/hls/CH_KARUSEL_4/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}" tvg-id="karusel-pl7",Карусель (+7)
+http://zabava-htlive.cdn.ngenix.net/hls/CH_KARUSEL_7/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Мир
+http://zabava-htlive.cdn.ngenix.net/hls/CH_MIR/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",МИР (+2)
+http://zabava-htlive.cdn.ngenix.net/hls/CH_MIR_2/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",МИР (+4)
+http://zabava-htlive.cdn.ngenix.net/hls/CH_MIR_4/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",МИР (+7)
+http://zabava-htlive.cdn.ngenix.net/hls/CH_MIR_7/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Муз ТВ
+http://zabava-htlive.cdn.ngenix.net/hls/CH_MUZTV/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",МУЗ ТВ (+2)
+http://zabava-htlive.cdn.ngenix.net/hls/CH_MUZTV_2/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",МУЗ ТВ (+4)
+http://zabava-htlive.cdn.ngenix.net/hls/CH_MUZTV_4/variant.m3u8
+#EXTINF:0 group-title="Федеральные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",МУЗ ТВ (+7)
+http://zabava-htlive.cdn.ngenix.net/hls/CH_MUZTV_7/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)",Камин
+https://rt-vlg-nn-htlive.cdn.ngenix.net/hls/CH_R05_KAMINTV/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",31 канал Челябинск
+https://rt-ural-chel-htlive.cdn.ngenix.net/hls/CH_R01_OTT_31TVK_CHEL/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}" tvg-id="no_epg_news",41 Регион
+https://s14131.cdn.ngenix.net/hls/CH_R02_OTT_DV_KAM_41REG_OTT/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}" tvg-id="12-omsk",12 канал HD
+https://rt-sib-omsk-htlive.cdn.ngenix.net/hls/CH_R01_OTT_SIB_OMSK_12CHANNEL/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",6 ТВ
+https://s97982.cdn.ngenix.net/hls/CH_R27_OTT_DV_HVSK_6TV/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}" tvg-id="kanal-12-cherepovec",12 канал Череповец
+https://rt-nw-vol-htlive.cdn.ngenix.net/hls/CH_R01_12CHANNEL/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",7 канал Красноярск
+https://rt-sib-krsk-htlive.cdn.ngenix.net/hls/CH_R13_OTT_SIB_KRSK_RENTV/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}" tvg-id="8vladik",8 канал (Владивосток)
+https://s91030.cdn.ngenix.net/hls/CH_R01_OTT_DV_VLD_OTT8KANAL/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}" tvg-id="8kanal-krasnoyarsk",8 канал (Красноярский край)
+https://rt-sib-krsk-htlive.cdn.ngenix.net/hls/CH_R02_OTT_SIB_KRSK_8CHANNEL/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}" tvg-id="8kanal-novosibirsk",8 канал (Новосибирск)
+https://rt-sib-nsk-htlive.cdn.ngenix.net/hls/CH_R01_OTT_SIB_NSK_8CHANNEL/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",TMTV
+https://rt-vlg-kzn-htlive.cdn.ngenix.net/hls/CH_R03_OTT_VLG_KZN_TMTV/variant.m3u8?version2
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",UGRA TRAVEL
+https://rt-ural-sur-htlive.cdn.ngenix.net/hls/CH_R04_OTT_UGRA_TRAVEL/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}" tvg-id="aist",Аист (Иркутск)
+https://rt-sib-irk-htlive.cdn.ngenix.net/hls/CH_R01_OTT_SIB_IRK_AIST/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}" tvg-id="1obl-blagoveschensk",Амурское областное телевидение
+https://s84942.cdn.ngenix.net/hls/CH_R28_OTT_DV_BLAG_AOT/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Ариг Ус 24 HD
+https://rt-sib-uude-htlive.cdn.ngenix.net/hls/CH_R01_ARIGUS/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Арктика 24
+https://rt-ural-nbk-htlive.cdn.ngenix.net/hls/CH_R04_OTT_ARKTIKA24_URAL_YNF/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}" tvg-id="78kanal",78 канал
+https://rt-nw-spb-htlive.cdn.ngenix.net/hls/CH_R02_KANAL78/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}" tvg-id="arktik-tv",Арктик ТВ
+https://rt-nw-murm-htlive.cdn.ngenix.net/hls/CH_R03_ARCTIC/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}" tvg-id="arxyz24",Архыз 24
+https://rt-sth-cherks-htlive.cdn.ngenix.net/hls/CH_R03_OTT_STH_CHERKS_ARKHIZ241/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Астрахань 24 HD
+https://rt-sth-astrh-htlive.cdn.ngenix.net/hls/CH_R01_ASTRAKHAN24/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",АТВ-Медиа
+https://rt-sib-uude-htlive.cdn.ngenix.net/hls/CH_R01_ATVMEDIA/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",АТВ-Ставрополь
+https://rt-sth-stavr-htlive.cdn.ngenix.net/hls/CH_R01_OTT_STH_STAVR_ATV/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}" tvg-id="stv24",СТВ 24 (Северодвинск)
+https://rt-nw-arkh-htlive.cdn.ngenix.net/hls/CH_R01_STV24/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}" tvg-id="bars",Барс плюс
+https://rt-ct-ivan-htlive.cdn.ngenix.net/hls/CH_R01_OTT_CT_IVAN_BARS/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Башкортостан 24
+https://s45177.cdn.ngenix.net/hls/CH_R02_BASHKORTOSTAN24/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Белгород 24
+https://rt-ct-belg-htlive.cdn.ngenix.net/hls/CH_R02_OTT_CT_BELG_BELGOROD24/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}" tvg-id="brianskaya-gubernia",Брянская Губерния HD
+https://rt-ct-bryansk-htlive.cdn.ngenix.net/hls/CH_R01_OTT_CT_BRYANSK_BRGRUBER/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",БСТ
+https://rt-ural-chel-htlive.cdn.ngenix.net/hls/CH_R01_OTT_BST/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}" tvg-id="tk-variant",Вариант V
+https://rt-ct-vlad-htlive.cdn.ngenix.net/hls/CH_R01_OTT_CT_VLAD_VARIANT_V/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}" tvg-id="vetta24",Ветта 24 Пермь
+https://rt-ural-perm-htlive.cdn.ngenix.net/hls/CH_R01_OTT_VETTA24_PERM/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}" tvg-id="volga",Волга
+https://rt-vlg-nn-htlive.cdn.ngenix.net/hls/CH_R03_VOLGA/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Волгоград 1
+https://rt-sth-vgrad-htlive.cdn.ngenix.net/hls/CH_R06_OTT_STH_VGRAD_VOLGOGRAD1/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}" tvg-id="volgograd-24",Волгоград 24
+https://rt-sth-vgrad-htlive.cdn.ngenix.net/hls/CH_R01_OTT_STH_VGRAD_VOLGOGRAD24/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Восток 24
+https://s91030.cdn.ngenix.net/hls/CH_R01_OTT_DV_VLD_VOSTOK24_OTT/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}" tvg-id="vot-tv",ВОТтв
+https://rt-ct-lipetsk-htlive.cdn.ngenix.net/hls/CH_R01_OTT_CT_LIPETSK_VOTTV/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}" tvg-id="vremia-n",Время Н
+https://rt-vlg-nn-htlive.cdn.ngenix.net/hls/CH_R04_VREMYAN/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",ВТК 41 Аргус
+https://rt-ct-vrzh-htlive.cdn.ngenix.net/hls/CH_R01_ARGUS/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}" tvg-id="gorodskoy-yaroslavl",Городской телеканал Ярославль
+https://rt-ct-yarl-htlive.cdn.ngenix.net/hls/CH_R02_OTT_CT_YARL_GTREG/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}" tvg-id="gubernia-33",Губерния 33 HD
+https://rt-ct-vlad-htlive.cdn.ngenix.net/hls/CH_R02_OTT_CT_VLAD_GUBERNIA33/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Губерния Самара
+https://rt-vlg-samara-htlive.cdn.ngenix.net/hls/CH_R02_GUBERNIA/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Девятка ТВ
+https://rt-vlg-kirov-htlive.cdn.ngenix.net/hls/CH_R02_9TV/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Дзержинск ТВ
+https://rt-vlg-nn-htlive.cdn.ngenix.net/hls/CH_R01_DZERZHINSK/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}" tvg-id="don-24",ДОН 24 HD
+https://rt-sth-rd-htlive.cdn.ngenix.net/hls/CH_R02_OTT_STH_RD_DON24/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Евразия
+https://rt-vlg-orb-htlive.cdn.ngenix.net/hls/CH_R02_EVRAZIY/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}" tvg-id="enisey-region",Енисей
+https://rt-sib-krsk-htlive.cdn.ngenix.net/hls/CH_R01_OTT_SIB_KRSK_ENISEY/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Ивановское общественное телевидение
+https://rt-ct-ivan-htlive.cdn.ngenix.net/hls/CH_R02_OTT_CT_IVAN_IOT/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Инфо 24 HD
+https://rt-ural-krg-htlive.cdn.ngenix.net/hls/CH_R04_OTT_SHINFO_URAL_KRG/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Информационная служба Югры
+https://rt-ural-sur-htlive.cdn.ngenix.net/hls/CH_R01_OTT_PERVIYSOVETSKIY/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Кавказ 24
+https://rt-sth-stavr-htlive.cdn.ngenix.net/hls/CH_R01_OTT_STH_STAVR_KAVKAZ24/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}" tvg-id="no_epg_news",Камчатка 1
+https://s14131.cdn.ngenix.net/hls/CH_R41_OTT_DV_KAM_KAMCHATKA/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}" tvg-id="kaskad24",Каскад
+https://rt-nw-klgr-htlive.cdn.ngenix.net/hls/CH_R01_KASKAD/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}" tvg-id="katun-24",Катунь 24
+https://rt-sib-bul-htlive.cdn.ngenix.net/hls/CH_R01_OTT_SIB_BUL_KATUN24/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}" tvg-id="krasnodar",Краснодар HD
+https://rt-sth-krdar-htlive.cdn.ngenix.net/hls/CH_R01_OTT_STH_KRDAR_KRASNODAR/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Кубань 24
+https://rt-sth-krdar-htlive.cdn.ngenix.net/hls/CH_R04_KUBAN24/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Кузбасс 1
+https://rt-sib-kem-htlive.cdn.ngenix.net/hls/CH_R01_OTT_SIB_KEM_GTRK/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}" tvg-id="lot-47",Лен ТВ 24
+https://rt-nw-spb-htlive.cdn.ngenix.net/hls/CH_R02_LENTVSD/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Липецкое время
+https://rt-ct-lipetsk-htlive.cdn.ngenix.net/hls/CH_R02_OTT_CT_LIPETSK_LVREM/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Майдан
+https://rt-vlg-kzn-htlive.cdn.ngenix.net/hls/CH_R05_OTT_VLG_KZN_MAIDAN/variant.m3u8?version2
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}" tvg-id="kuban-24",Майкопское Телевидение
+https://rt-sth-krdar-htlive.cdn.ngenix.net/hls/CH_R04_OTT_STH_KRDAR_MAYKOP/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Матур ТВ
+https://s45177.cdn.ngenix.net/hls/CH_R02_MATURTV/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Мир Белогорья
+https://rt-ct-belg-htlive.cdn.ngenix.net/hls/CH_R01_OTT_CT_BELG_MIR_BLG/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}" tvg-id="moskva-24",Москва 24
+https://rt-mos-htlive.cdn.ngenix.net/hls/CH_R04_MOSKOV24/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}" tvg-id="doverie",Москва. Доверие
+https://rt-mos-htlive.cdn.ngenix.net/hls/CH_R04_DOVERIE/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Мордовия 24
+https://rt-vlg-srnk-htlive.cdn.ngenix.net/hls/CH_R02_MORDOVIY24/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",МЭТР
+https://rt-vlg-yola-htlive.cdn.ngenix.net/hls/CH_R03_METR/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Народное телевидение Мордовии
+https://rt-vlg-srnk-htlive.cdn.ngenix.net/hls/CH_R01_NTM/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}" tvg-id="chavash-en",Национальное ТВ Чувашии
+https://rt-vlg-chr-htlive.cdn.ngenix.net/hls/CH_R01_NATIONALTV/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Наш дом
+https://rt-vlg-penza-htlive.cdn.ngenix.net/hls/CH_R03_NASHDOM/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}" tvg-id="sever",Север (Нарьян-Мар)
+https://rt-nw-arkh-htlive.cdn.ngenix.net/hls/CH_R01_SEVER/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}" tvg-id="sankt-peterburg",Санкт-Петербург
+https://rt-nw-spb-htlive.cdn.ngenix.net/hls/CH_R02_SPBREGIONALHD/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}" ,Наши города
+https://rt-ural-sur-htlive.cdn.ngenix.net/hls/CH_R04_OTT_NGOR_URAL_SUR/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}" tvg-id="saxa",НВК Саха
+https://s34351.cdn.ngenix.net/hls/CH_R03_OTT_DV_YKT_NVC_OTT/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}" tvg-id="nika-tv",Ника-ТВ
+https://rt-ct-kaluga-htlive.cdn.ngenix.net/hls/CH_R01_NIKA/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",ННТВ
+https://rt-vlg-nn-htlive.cdn.ngenix.net/hls/CH_R02_NNTV/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Новгородское областное телевидение
+https://rt-nw-novg-htlive.cdn.ngenix.net/hls/CH_R02_NOVGORODTV/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Новое время (Радужный)
+https://rt-ural-sur-htlive.cdn.ngenix.net/hls/CH_R04_OTT_RADUZNYI/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Новый век (Тамбов)
+https://rt-ct-tamb-htlive.cdn.ngenix.net/hls/CH_R03_OTT_CT_TAMB_NOVIY_VEK/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}" tvg-id="49kanal",НСК 49
+https://rt-sib-nsk-htlive.cdn.ngenix.net/hls/CH_R01_OTT_SIB_NSK_49CHANNEL/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",НТК
+https://s97982.cdn.ngenix.net/hls/CH_R79_OTT_DV_HVSK_NTK/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",НТС Иркутск
+https://rt-sib-irk-htlive.cdn.ngenix.net/hls/CH_R01_OTT_SIB_IRK_RENTVIRK/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}" tvg-id="nts-irbit",НТС-Ирбит (Екатеринбург)
+https://rt-ural-ekt-htlive.cdn.ngenix.net/hls/CH_R04_IRBITVEST_EKT/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Область 45
+https://rt-ural-krg-htlive.cdn.ngenix.net/hls/CH_R04_OTT_OBLAST45/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",ОРТ-Планета (Оренбург)
+https://rt-vlg-orb-htlive.cdn.ngenix.net/hls/CH_R03_ORTPLANET/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}" tvg-id="osetia-iryston",Осетия Ирыстон HD
+https://rt-sth-vkaz-htlive.cdn.ngenix.net/hls/CH_R01_OTT_STH_VKAZ_IRISTON/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}" tvg-id="otv-eburg",ОТВ Екатеринбург
+https://rt-ural-ekt-htlive.cdn.ngenix.net/hls/CH_R02_OTT_OTV_URAL_EKT/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}" tvg-id="otv-primorie",ОТВ Приморье
+https://s91030.cdn.ngenix.net/hls/CH_R25_OTT_DV_VLD_OTV/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}" tvg-id="otv-saxalin",ОТВ-Сахалин
+https://s14553.cdn.ngenix.net/hls/CH_R65_OTT_DV_SLIN_OTV_SLIN/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}", ОТВ Челябинск
+https://rt-ural-chel-htlive.cdn.ngenix.net/hls/CH_R02_OTT_OTV_CHEL/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",ОТС HD
+https://rt-sib-nsk-htlive.cdn.ngenix.net/hls/CH_R01_OTT_SIB_NSK_OTS/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Первый городской (Киров)
+https://rt-vlg-kirov-htlive.cdn.ngenix.net/hls/CH_R03_PERVYGORODSKOY/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}" tvg-id="pervy-oblastnoy-orel",Первый областной
+https://rt-ct-orl-htlive.cdn.ngenix.net/hls/CH_R01_PERVOBL/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}" tvg-id="pervy-tulsky",Первый Тульский HD
+https://rt-ct-tula-htlive.cdn.ngenix.net/hls/CH_R01_OTT_CT_TULA_PERV_TUL/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Первый Ярославский
+https://rt-ct-yarl-htlive.cdn.ngenix.net/hls/CH_R01_OTT_CT_YARL_NTM/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}" tvg-id="prima",Прима
+https://rt-sib-krsk-htlive.cdn.ngenix.net/hls/CH_R11_OTT_SIB_KRSK_STS/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}" tvg-id="rgvk-dagestan",РГВК Дагестан
+https://rt-sth-mahachk-htlive.cdn.ngenix.net/hls/CH_R01_OTT_STH_MAHACHK_DAGESTAN/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Регион 29
+https://rt-nw-arkh-htlive.cdn.ngenix.net/hls/CH_R02_PRAVDASEVERA/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Репортер 73
+https://rt-vlg-ul-htlive.cdn.ngenix.net/hls/CH_R03_REP73/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Рифей-ТВ
+https://rt-ural-perm-htlive.cdn.ngenix.net/hls/CH_R02_OTT_RENTV_REFEY_PERM/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}" tvg-id="rts-abakan",РТС Абакан
+https://rt-sib-abakan-htlive.cdn.ngenix.net/hls/CH_R01_OTT_SIB_ABAKAN_RTS/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Русский Север
+https://rt-nw-vol-htlive.cdn.ngenix.net/hls/CH_R01_TV7/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}" ,Русь (Кострома)
+https://rt-ct-kostroma-htlive.cdn.ngenix.net/hls/CH_R01_OTT_CT_KOSTROMA_RUS/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}" tvg-id="rybinsk40",Рыбинск-40
+https://rt-ct-yarl-htlive.cdn.ngenix.net/hls/CH_R01_RYBINSK40/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}" tvg-id="s1-surgut",С1 Сургут HD
+https://rt-ural-sur-htlive.cdn.ngenix.net/hls/CH_R04_OTT_C1_URAL_SUR/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}" tvg-id="samara24",Самара-24
+https://rt-vlg-samara-htlive.cdn.ngenix.net/hls/CH_R03_SAMARA24/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Самара-Гис
+https://rt-vlg-samara-htlive.cdn.ngenix.net/hls/CH_R02_SAMARAGIS/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}" tvg-id="sampo-tv",Сампо ТВ 360°
+https://rt-nw-pzav-htlive.cdn.ngenix.net/hls/CH_R01_SAMPOTV/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}" tvg-id="saratov-24",Саратов-24
+https://rt-vlg-saratov-htlive.cdn.ngenix.net/hls/CH_R01_SARATOV24/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Саха
+https://s34351.cdn.ngenix.net/hls/CH_R03_OTT_DV_YKT_NVC_OTT/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}" tvg-id="svoyo-tv-stavropol",Своё ТВ Ставрополь
+https://rt-sth-stavr-htlive.cdn.ngenix.net/hls/CH_R03_OTT_STH_STAVR_STV-PLUS/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Сургут 24
+http://rt-ural-sur-htlive.cdn.ngenix.net/hls/CH_R01_OTT_SURGUT24/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Сургут 24
+https://rt-ural-sur-htlive.cdn.ngenix.net/hls/CH_R01_OTT_SURGUT24/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",ТВ-7 Абакан
+https://rt-sib-abakan-htlive.cdn.ngenix.net/hls/CH_R01_TV7/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",ТВ21+
+https://rt-nw-murm-htlive.cdn.ngenix.net/hls/CH_R01_TV21PLUS/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}" tvg-id="tatarstan24",Татарстан 24
+https://rt-vlg-kzn-htlive.cdn.ngenix.net/hls/CH_R02_EFIR24/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}" tvg-id="sochi24",Сочи 24
+https://rt-sth-krdar-htlive.cdn.ngenix.net/hls/CH_R01_MAKS241/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}" tvg-id="tv-guberniya",ТВ-Губерния
+https://rt-ct-vrzh-htlive.cdn.ngenix.net/hls/CH_R01_OTT_CT_VRZH_TVGUBERNIYA/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}" tvg-id="tv-in",ТВ-ИН-Магнитогорск
+https://rt-ural-chel-htlive.cdn.ngenix.net/hls/CH_R01_TVIN_MAGN/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}" tvg-id="kolyma-plus",ТВ-Колыма-Плюс
+https://s20441.cdn.ngenix.net/hls/CH_R49_OTT_DV_MGDN_KOLYMA/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Тивиком HD
+https://rt-sib-uude-htlive.cdn.ngenix.net/hls/CH_R01_TIVICOM/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",ТКР Рязань
+https://rt-ct-ryaz-htlive.cdn.ngenix.net/hls/CH_R01_OTT_CT_RYAZ_TKP/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",ТНВ-Планета
+https://rt-vlg-nn-htlive.cdn.ngenix.net/hls/CH_R05_TNV/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",ТНВ-Татарстан
+https://rt-vlg-kzn-htlive.cdn.ngenix.net/hls/CH_R01_TNVT/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",ТНР24
+https://rt-ural-sur-htlive.cdn.ngenix.net/hls/CH_R01_OTT_TNR24/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Толк
+https://rt-sib-bul-htlive.cdn.ngenix.net/hls/CH_R01_OTT_SIB_BUL_TOLK/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}" tvg-id="tolyatti24",Тольятти-24
+https://rt-vlg-samara-htlive.cdn.ngenix.net/hls/CH_R01_TOLYTTI24/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}" tvg-id="tomskoe-vremia",Томское время HD
+https://rt-sib-tomsk-htlive.cdn.ngenix.net/hls/CH_R01_OTT_SIB_TOMSK_TOMSKVREMIA/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Тюменское время
+https://rt-ural-tum-htlive.cdn.ngenix.net/hls/CH_R01_OTT_TUMVR_URAL_TUM/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Удмуртия
+https://rt-vlg-izhsk-htlive.cdn.ngenix.net/hls/CH_R03_MYUDMURTIA/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",УлПравда ТВ
+https://rt-vlg-ul-htlive.cdn.ngenix.net/hls/CH_R01_ULPRAVDA/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Хамдан-Калмыкия 24
+https://rt-sth-elista-htlive.cdn.ngenix.net/hls/CH_R01_OTT_STH_ELISTA_HAMDAN/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Эфир
+https://rt-vlg-kzn-htlive.cdn.ngenix.net/hls/CH_R01_EFIR/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Югра
+https://rt-ural-sur-htlive.cdn.ngenix.net/hls/CH_R04_OTT_UGRA_URAL_SUR/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Шаян ТВ
+https://s45177.cdn.ngenix.net/hls/CH_R03_SHAYNTV/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}" tvg-id="express",Экспресс HD
+https://rt-vlg-penza-htlive.cdn.ngenix.net/hls/CH_R01_EXPRESS/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Юрган
+https://rt-nw-komi-htlive.cdn.ngenix.net/hls/CH_R01_YURGAN/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",ЮТВ Чебоксары
+https://rt-vlg-chr-htlive.cdn.ngenix.net/hls/CH_R01_UTV/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Якутия 24
+https://s34351.cdn.ngenix.net/hls/CH_R14_OTT_DV_YKT_YKT/variant.m3u8
+#EXTINF:0 group-title="Региональные (RU vpn)" catchup="append" catchup-days="3" catchup-source="?offset=-${offset}&utcstart=${timestamp}",Ямал-Регион
+https://rt-ural-nbk-htlive.cdn.ngenix.net/hls/CH_R04_OTT_YAMREG_URAL_YNF/variant.m3u8
+

@@ -1,0 +1,15 @@
+# Gradle / Android
+.gradle/
+build/
+app/build/
+local.properties
+*.iml
+.idea/
+captures/
+
+# Signing key: never commit, CI gets it from a secret.
+keystore/
+
+# Built artifacts
+dist/*.apk
+dist/*.aab

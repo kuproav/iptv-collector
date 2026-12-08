@@ -1,0 +1,6 @@
+-dontwarn com.iptvcollector.**
+-keep class com.iptvcollector.ui.** { *; }
+-keep class com.iptvcollector.service.** { *; }
+-keep class com.iptvcollector.receiver.** { *; }
+-keep class com.iptvcollector.App { *; }
+-keepclassmembers class * implements java.io.Serializable { *; }

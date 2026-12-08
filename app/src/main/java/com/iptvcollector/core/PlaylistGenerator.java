@@ -1,0 +1,244 @@
+package com.iptvcollector.core;
+
+import android.content.Context;
+import android.database.sqlite.SQLiteDatabase;
+
+import com.iptvcollector.db.Channel;
+import com.iptvcollector.db.ChannelDao;
+import com.iptvcollector.db.Db;
+import com.iptvcollector.db.KvDao;
+import com.iptvcollector.m3u.M3uParser;
+import com.iptvcollector.playlist.PlaylistBuilder;
+import com.iptvcollector.util.AtomicFiles;
+import com.iptvcollector.util.Categories;
+import com.iptvcollector.util.GuideNames;
+import com.iptvcollector.util.Logos;
+import com.iptvcollector.util.PlaylistOrdering;
+import com.iptvcollector.util.Quality;
+import com.iptvcollector.util.Text;
+import com.iptvcollector.util.Urls;
+
+import java.io.File;
+import java.io.StringReader;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/** Builds and atomically publishes the consolidated playlist. */
+public final class PlaylistGenerator {
+
+    public static final String KV_LAST_TIME = "playlist_time";
+    public static final String KV_LAST_COUNT = "playlist_count";
+
+    public static final class Result {
+        public boolean written;
+        public int count;
+        public String reason = "";
+    }
+
+    private final Context context;
+
+    public PlaylistGenerator(Context context) {
+        this.context = context.getApplicationContext();
+    }
+
+    public Result generate() {
+        Result out = new Result();
+        SQLiteDatabase db = Db.get(context).getWritableDatabase();
+        int max = Config.maxPlaylist(context);
+        boolean hide = Config.hideForeign(context);
+        List<Channel> rows = ChannelDao.playlistRows(db, max, hide);
+        if (rows.isEmpty() && Config.includeUnavailable(context)) {
+            // optional mode: publish channels even when their last check failed
+            rows = ChannelDao.allRows(db, max, hide);
+        }
+        if (rows.isEmpty()) {
+            out.reason = "no-available-channels";
+            File existing = PlaylistFiles.playlist(context);
+            if (existing.exists() && existing.length() > 0) {
+                Logx.w("playlist", "Нет доступных каналов — оставлен прежний плейлист");
+            }
+            return out;
+        }
+        // Stable per-channel positions: federal twenty first, then the rest.
+        // Positions are renumbered without gaps and persisted, so a channel
+        // keeps its place even when its stream URL changes.
+        Map<Long, Channel> byId = new HashMap<Long, Channel>(rows.size() * 2);
+        List<PlaylistOrdering.Row> ordering = new ArrayList<PlaylistOrdering.Row>(rows.size());
+        int quality = 0;
+        for (Channel ch : rows) {
+            byId.put(ch.id, ch);
+            boolean isQuality = Urls.isQualityStream(ch.streamUrl);
+            if (isQuality) {
+                quality++;
+            }
+            ordering.add(new PlaylistOrdering.Row(ch.id, ch.name, ch.category, ch.slot,
+                    ch.isForeign != 0, isQuality));
+        }
+        List<PlaylistOrdering.Row> ordered = PlaylistOrdering.order(ordering);
+        int moved = 0;
+        for (PlaylistOrdering.Row r : ordered) {
+            Channel ch = byId.get(r.id);
+            if (ch == null) {
+                continue;
+            }
+            if (ch.slot != r.newSlot) {
+                ChannelDao.updateSlot(db, r.id, r.newSlot);
+                moved++;
+            }
+            ch.slot = r.newSlot;
+        }
+        if (moved > 0) {
+            Logx.i("playlist", "Слоты обновлены: " + moved + " перестановок");
+        }
+        if (quality > 0) {
+            Logx.i("playlist", "Качественных потоков (Rutube/VK) в начале списка: " + quality);
+        }
+        List<PlaylistBuilder.Item> items = new ArrayList<PlaylistBuilder.Item>(ordered.size());
+        for (PlaylistOrdering.Row r : ordered) {
+            Channel ch = byId.get(r.id);
+            if (ch == null || ch.streamUrl == null || ch.streamUrl.isEmpty()) {
+                continue;
+            }
+            PlaylistBuilder.Item item = new PlaylistBuilder.Item();
+            item.name = ch.name;
+            item.tvgId = ch.tvgIdBase;
+            // tvg-name is what DRM Play sends to its EPG service for the guide
+            // lookup; stream details in it ("(1080p)", "[Not 24/7]") make the
+            // service miss the channel, so match against a clean name while
+            // the title keeps the full label.
+            item.tvgName = GuideNames.forMatch(ch.tvgName.isEmpty() ? ch.name : ch.tvgName);
+            item.logo = resolveLogo(ch);
+            item.group = Categories.title(ch.category);
+            item.url = ch.streamUrl;
+            item.language = ch.language;
+            item.categoryRank = Categories.rank(ch.category);
+            item.sortIndex = r.newSlot;
+            item.height = ch.streamHeight;
+            item.latencyMs = ch.streamLatency;
+            item.failStreak = ch.streamFailStreak;
+            item.lastOk = ch.streamLastOk;
+            items.add(item);
+        }
+        if (items.isEmpty()) {
+            out.reason = "no-usable-items";
+            return out;
+        }
+        // PlaylistBuilder drops duplicate URLs and duplicate (group, name)
+        // pairs; apply the same rules here so the sanity check below compares
+        // equal counts ("Россия 1" and "Россия 1 HD" normalize to one entry).
+        // When two rows share a name, keep the better stream: higher
+        // resolution first, then lower measured latency, then the shorter
+        // failure streak, then the freshest success. A 1080p duplicate must
+        // not lose to the 576p row that happened to have the lower slot
+        // number, and of two 1080p mirrors the faster one wins.
+        List<PlaylistBuilder.Item> unique = new ArrayList<PlaylistBuilder.Item>(items.size());
+        Set<String> seenUrls = new HashSet<String>();
+        Map<String, Integer> byName = new HashMap<String, Integer>();
+        for (PlaylistBuilder.Item it : items) {
+            if (Text.isBlank(it.name) || !Urls.isHttp(it.url)) {
+                continue;
+            }
+            if (!seenUrls.add(Urls.key(it.url))) {
+                continue;
+            }
+            String group = Text.attr(it.group);
+            if (group.isEmpty()) {
+                group = "Другие";
+            }
+            String nameKey = group + "|" + Text.nameKey(it.name);
+            Integer at = byName.get(nameKey);
+            if (at != null) {
+                PlaylistBuilder.Item kept = unique.get(at);
+                if (Quality.isBetterStream(it.height, it.latencyMs, it.failStreak, it.lastOk,
+                        kept.height, kept.latencyMs, kept.failStreak, kept.lastOk)) {
+                    unique.set(at, it);
+                }
+                continue;
+            }
+            byName.put(nameKey, unique.size());
+            unique.add(it);
+        }
+        // the order is already final (PlaylistOrdering); do not re-sort
+        List<PlaylistBuilder.Item> sorted = unique;
+        // The guide URL is advertised unconditionally (0.3.5): a playlist
+        // generated before the first epg.xml existed used to stay without
+        // url-tvg forever, and the player then never learned where the guide
+        // lives — the TV box showed no EPG until the list was re-imported.
+        String epgUrl = "";
+        if (Config.epgEnabled(context)) {
+            epgUrl = "http://127.0.0.1:" + Config.port(context) + "/epg.xml";
+        }
+        String text = PlaylistBuilder.build(sorted, epgUrl);
+        // sanity check: the document must parse back with the same entry count
+        try {
+            final int[] parsed = {0};
+            M3uParser.ParseResult pr = new M3uParser().parse(new StringReader(text),
+                    new M3uParser.Listener() {
+                        @Override
+                        public void onEntry(com.iptvcollector.m3u.M3uEntry entry) {
+                            parsed[0]++;
+                        }
+                    });
+            if (pr.entries != sorted.size() || parsed[0] != sorted.size()) {
+                out.reason = "sanity-check-failed";
+                Logx.e("playlist", "Проверка нового плейлиста не пройдена — файл не заменён");
+                return out;
+            }
+        } catch (Exception e) {
+            out.reason = "sanity-exception";
+            return out;
+        }
+        File target = PlaylistFiles.playlist(context);
+        File backup = PlaylistFiles.playlistBackup(context);
+        boolean ok = AtomicFiles.writeText(target, text, backup);
+        if (!ok || target.length() == 0) {
+            out.reason = "write-failed";
+            Logx.e("playlist", "Не удалось записать playlist.m3u");
+            return out;
+        }
+        long now = System.currentTimeMillis();
+        KvDao.putLong(db, KV_LAST_TIME, now);
+        KvDao.putLong(db, KV_LAST_COUNT, sorted.size());
+        out.written = true;
+        out.count = sorted.size();
+        Logx.i("playlist", "Плейлист обновлён: " + sorted.size() + " каналов, "
+                + (text.length() / 1024) + " КБ");
+        return out;
+    }
+
+    public static int lastCount(Context c) {
+        return (int) KvDao.getLong(Db.get(c).getReadableDatabase(), KV_LAST_COUNT, 0);
+    }
+
+    /**
+     * Logo URL for the playlist.
+     *
+     * <ul>
+     *   <li>a download already in the local cache — served from
+     *       /logo/, fast and immune to remote outages;</li>
+     *   <li>a remote URL that works (not imgur) — kept as is;</li>
+     *   <li>imgur (answers 429 from this network) or nothing — a local
+     *       /logo/ address that answers with the cached file or a generated
+     *       name tile, never a broken image.</li>
+     * </ul>
+     */
+    private String resolveLogo(Channel ch) {
+        String key = Logos.keyFor(ch.id);
+        if (LogoStore.cached(context, key) != null) {
+            return Logos.localUrl(baseLogoUrl(), ch.id, null);
+        }
+        String remote = Text.trim(ch.logo);
+        if (!Logos.isBlocked(remote)) {
+            return remote;
+        }
+        return Logos.localUrl(baseLogoUrl(), ch.id, ch.name);
+    }
+
+    private String baseLogoUrl() {
+        return "http://127.0.0.1:" + Config.port(context);
+    }
+}

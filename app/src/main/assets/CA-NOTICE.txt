@@ -1,0 +1,5 @@
+﻿CA bundle: Mozilla CA Root Certificates, downloaded from https://curl.se/ca/cacert.pem
+License: MPL 2.0 (https://www.mozilla.org/en-US/MPL/2.0/)
+Used to provide an up-to-date trust store on Android 6 devices whose system
+CA store predates Let's Encrypt / ISRG Root X1.
+

@@ -1,0 +1,453 @@
+package com.iptvcollector.health;
+
+import com.iptvcollector.net.Net;
+import com.iptvcollector.util.Text;
+import com.iptvcollector.util.Urls;
+
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.Locale;
+import java.util.zip.GZIPInputStream;
+
+/**
+ * Lightweight stream health check.
+ *
+ * <p>Order: URL scheme -> DNS -> HTTP status (redirects followed manually) ->
+ * content type -> real bytes. For HLS the master playlist is parsed, a variant
+ * playlist is fetched and one media segment is read (never the whole stream).</p>
+ */
+public final class StreamChecker {
+
+    public static final class Result {
+        public boolean ok;
+        public String reason = "";
+        public int status;
+        public long latencyMs;
+        public String contentType = "";
+        public boolean hls;
+        public long bytes;
+        public String finalUrl = "";
+        /** Height from the HLS master playlist, 0 when unknown. */
+        public int height;
+        /** Advertised bitrate of the checked variant, 0 when unknown. */
+        public long bitrate;
+        /** Measured download speed of the segment, bits per second. */
+        public long throughputBps;
+        /** Real content bitrate of the segment, kbit/s; 0 when unknown. */
+        public int contentKbps;
+        /** True when the measured speed cannot sustain the stream. */
+        public boolean slow;
+        /**
+         * True when the stream is fine by our own TLS bundle but the device's
+         * system trust store rejects it. The bundled player opens HTTPS with
+         * the system store, so such a stream shows nothing to the user; it is
+         * treated as an immediate failure.
+         */
+        public boolean hardFail;
+
+        public String summary() {
+            if (ok) {
+                return "OK " + (hls ? "HLS " : "") + latencyMs + "ms " + bytes + "B";
+            }
+            return "FAIL " + reason;
+        }
+    }
+
+    private static final int MAX_PLAYLIST_BYTES = 768 * 1024;
+    private static final int MAX_SEGMENT_BYTES = 256 * 1024;
+    private static final long BUDGET_MS = 40 * 1000L;
+    /**
+     * Below this content bitrate a segment is a still frame with silence, not
+     * television: "no subscription"/"geoblock" cards measure ~60 kbit/s while
+     * the cheapest real channels (radio with a logo) start at ~500 kbit/s.
+     */
+    private static final int STATIC_KBPS = 150;
+
+    private final int connectMs;
+    private final int readMs;
+
+    public StreamChecker(int connectMs, int readMs) {
+        this.connectMs = Math.max(2000, connectMs);
+        this.readMs = Math.max(2000, readMs);
+    }
+
+    public Result check(String url) {
+        Result r = new Result();
+        long started = System.currentTimeMillis();
+        r.finalUrl = url;
+        if (!Urls.isHttp(url)) {
+            r.reason = "bad-url";
+            return r;
+        }
+        String host = Text.hostOf(url).toLowerCase(Locale.ROOT);
+        if (host.isEmpty()) {
+            r.reason = "bad-host";
+            return r;
+        }
+        if (host.equals("127.0.0.1") || host.equals("localhost") || host.equals("::1")
+                || host.equals("[::1]") || host.equals("0.0.0.0")) {
+            r.reason = "local-url";
+            return r;
+        }
+        String dns = Net.checkDns(host, connectMs);
+        if (!dns.isEmpty()) {
+            r.reason = "dns";
+            r.latencyMs = System.currentTimeMillis() - started;
+            return r;
+        }
+
+        Body body = fetchBytes(url, 192 * 1024, 256 * 1024);
+        r.status = body.meta.status;
+        r.contentType = body.meta.contentType;
+        r.finalUrl = Text.isBlank(body.meta.finalUrl) ? url : body.meta.finalUrl;
+        if (!body.meta.error.isEmpty()) {
+            r.reason = body.meta.error;
+            r.latencyMs = System.currentTimeMillis() - started;
+            return r;
+        }
+        if (r.status < 200 || r.status >= 300) {
+            r.reason = "http-" + r.status;
+            r.latencyMs = System.currentTimeMillis() - started;
+            return r;
+        }
+        if (body.bytes.length == 0) {
+            r.reason = "empty-response";
+            r.latencyMs = System.currentTimeMillis() - started;
+            return r;
+        }
+        r.bytes = body.bytes.length;
+        String text = playlistText(body.bytes);
+        String ct = Net.normalizeContentType(r.contentType);
+        boolean hls = Urls.looksHls(url, ct) || text.contains("#EXTM3U")
+                || text.contains("#EXT-X-");
+        r.hls = hls;
+
+        if (!hls) {
+            if (ct.contains("text/html") && looksHtml(text)) {
+                r.reason = "html-page";
+            } else if (body.bytes.length < 188) {
+                r.reason = "too-little-data";
+            } else {
+                r.ok = true;
+            }
+            r.latencyMs = System.currentTimeMillis() - started;
+            return finish(r, started);
+        }
+
+        // HLS: master -> media -> segment
+        String playlistText = text;
+        String playlistUrl = r.finalUrl;
+        if (looksHtml(playlistText)) {
+            r.reason = "html-page";
+            r.latencyMs = System.currentTimeMillis() - started;
+            return r;
+        }
+        if (!Hls.isPlaylist(playlistText)) {
+            r.reason = "not-a-playlist";
+            r.latencyMs = System.currentTimeMillis() - started;
+            return r;
+        }
+        int depth = 0;
+        while (Hls.isMaster(playlistText) && depth < 2) {
+            if (expired(started)) {
+                r.reason = "timeout";
+                r.latencyMs = System.currentTimeMillis() - started;
+                return r;
+            }
+            // Remember the best advertised resolution before descending into
+            // one variant: this is what the HD preference ranks streams by.
+            int masterHeight = Hls.maxHeight(playlistText);
+            if (masterHeight > r.height) {
+                r.height = masterHeight;
+            }
+            Hls.Variant vinfo = Hls.firstVariantInfo(playlistText, playlistUrl);
+            if (vinfo == null) {
+                r.reason = "no-variant";
+                r.latencyMs = System.currentTimeMillis() - started;
+                return r;
+            }
+            if (vinfo.bandwidth > 0) {
+                r.bitrate = vinfo.bandwidth;
+            }
+            Body v = fetchBytes(vinfo.url, MAX_PLAYLIST_BYTES, MAX_PLAYLIST_BYTES);
+            if (!v.meta.error.isEmpty() || v.meta.status < 200 || v.meta.status >= 300) {
+                r.reason = "variant-" + (v.meta.error.isEmpty() ? v.meta.status : v.meta.error);
+                r.latencyMs = System.currentTimeMillis() - started;
+                return r;
+            }
+            String vText = playlistText(v.bytes);
+            if (!Hls.isPlaylist(vText)) {
+                r.reason = "variant-not-playlist";
+                r.latencyMs = System.currentTimeMillis() - started;
+                return r;
+            }
+            playlistText = vText;
+            playlistUrl = Text.isBlank(v.meta.finalUrl) ? vinfo.url : v.meta.finalUrl;
+            depth++;
+        }
+        if (expired(started)) {
+            r.reason = "timeout";
+            r.latencyMs = System.currentTimeMillis() - started;
+            return r;
+        }
+        Hls.MediaInfo media = Hls.mediaInfo(playlistText, playlistUrl);
+        String segment = media.url;
+        if (segment == null) {
+            r.reason = Hls.hasEndList(playlistText) ? "empty-playlist" : "no-segments";
+            r.latencyMs = System.currentTimeMillis() - started;
+            return r;
+        }
+        // A provider that refuses to stream (geo-blocked, "no subscription")
+        // often answers with one long still frame followed by #EXT-X-ENDLIST.
+        // A real live window or a 24/7 loop is never under a minute long.
+        if (Hls.hasEndList(playlistText) && media.totalDurationSec > 0
+                && media.totalDurationSec < 60) {
+            r.ok = false;
+            r.reason = "placeholder-playlist:" + (int) media.totalDurationSec + "s";
+            r.latencyMs = System.currentTimeMillis() - started;
+            return r;
+        }
+        // The playlist must be internally consistent: its oldest listed segment
+        // has to exist. A server that keeps only the last couple of segments but
+        // still lists older ones makes every player stumble (the Bridge server
+        // returned 404 for the first entry immediately).
+        String oldest = Hls.oldestSegment(playlistText, playlistUrl);
+        if (oldest != null) {
+            Body o = fetchBytes(oldest, 2048, 8192);
+            if (o.meta.status == 404 || o.meta.status == 410) {
+                r.ok = false;
+                r.reason = "stale-window";
+                r.latencyMs = System.currentTimeMillis() - started;
+                return r;
+            }
+        }
+        Body seg = fetchBytes(segment, MAX_SEGMENT_BYTES, MAX_SEGMENT_BYTES);
+        if (!seg.meta.error.isEmpty()) {
+            r.reason = "segment-" + seg.meta.error;
+            r.latencyMs = System.currentTimeMillis() - started;
+            return r;
+        }
+        if (seg.meta.status < 200 || seg.meta.status >= 300) {
+            r.reason = "segment-http-" + seg.meta.status;
+            r.latencyMs = System.currentTimeMillis() - started;
+            return r;
+        }
+        if (seg.bytes.length < 188) {
+            r.reason = "segment-empty";
+            r.latencyMs = System.currentTimeMillis() - started;
+            return r;
+        }
+        // Real content bitrate: a fully downloaded segment weighs the actual
+        // payload, independent of the advertised BANDWIDTH. A frozen card
+        // with silent audio is ~60 kbit/s even when the manifest promises
+        // 800 kbit/s.
+        if (seg.bytes.length < MAX_SEGMENT_BYTES) {
+            if (media.durationSec > 0) {
+                r.contentKbps = (int) Math.round(seg.bytes.length * 8.0 / 1000.0
+                        / media.durationSec);
+            }
+            if (looksStatic(seg.bytes.length, media.durationSec)) {
+                r.ok = false;
+                r.reason = "static:" + r.contentKbps + "kbps";
+                r.latencyMs = System.currentTimeMillis() - started;
+                return r;
+            }
+        }
+        // Real throughput of the segment: a stream that needs almost all of the
+        // measured bandwidth will stutter even though every request succeeds.
+        long segMs = Math.max(1L, seg.meta.latencyMs);
+        r.throughputBps = seg.bytes.length * 8000L / segMs;
+        long need = r.bitrate > 0 ? r.bitrate : 2_000_000L;
+        if (r.throughputBps < need * 2) {
+            r.ok = false;
+            r.slow = true;
+            r.reason = "slow:" + (r.throughputBps / 1000) + "<" + (need / 1000);
+            r.latencyMs = System.currentTimeMillis() - started;
+            return r;
+        }
+        r.ok = true;
+        r.bytes = seg.bytes.length;
+        r.latencyMs = System.currentTimeMillis() - started;
+        return finish(r, started);
+    }
+
+    /**
+     * Final step for results that reached a healthy payload: for HTTPS URLs
+     * verify that the system trust store (the one the device player uses)
+     * accepts the certificate. Our own bundle is broader, so a stream can pass
+     * our check yet be unplayable; such a stream is an immediate failure.
+     */
+    private static Result finish(Result r, long started) {
+        if (r.ok && (r.finalUrl.startsWith("https://") || r.finalUrl.startsWith("HTTPS"))) {
+            String probe = systemTlsProbe(r.finalUrl);
+            if (!probe.isEmpty()) {
+                r.ok = false;
+                r.hardFail = true;
+                r.reason = "system-tls";
+            }
+        }
+        r.latencyMs = System.currentTimeMillis() - started;
+        return r;
+    }
+
+    /** @return "" when the system trust store accepts the URL, else a reason */
+    private static String systemTlsProbe(String url) {
+        String host = Text.hostOf(url).toLowerCase(Locale.ROOT);
+        if (host.isEmpty()) {
+            return "";
+        }
+        Boolean cached;
+        synchronized (PROBE_CACHE) {
+            long[] hit = PROBE_CACHE.get(host);
+            cached = hit != null && System.currentTimeMillis() - hit[0] < PROBE_TTL_MS
+                    ? (hit[1] == 1) : null;
+        }
+        if (cached != null) {
+            return cached ? "" : "cached";
+        }
+        boolean accepted = false;
+        try {
+            // System trust store, NOT the bundled Mozilla CA list: this mirrors
+            // what the device player sees.
+            javax.net.ssl.TrustManagerFactory tmf = javax.net.ssl.TrustManagerFactory
+                    .getInstance(javax.net.ssl.TrustManagerFactory.getDefaultAlgorithm());
+            tmf.init((java.security.KeyStore) null);
+            javax.net.ssl.SSLContext ctx = javax.net.ssl.SSLContext.getInstance("TLS");
+            ctx.init(null, tmf.getTrustManagers(), null);
+            javax.net.ssl.HttpsURLConnection c = (javax.net.ssl.HttpsURLConnection)
+                    new java.net.URL(url).openConnection();
+            c.setSSLSocketFactory(ctx.getSocketFactory());
+            c.setConnectTimeout(Math.max(4000, connectTimeoutMs()));
+            c.setReadTimeout(4000);
+            c.setRequestMethod("GET");
+            c.connect();
+            java.io.InputStream in = c.getInputStream();
+            in.read();
+            in.close();
+            accepted = true;
+        } catch (javax.net.ssl.SSLException e) {
+            accepted = false;
+        } catch (Exception e) {
+            // plain network problems are not a TLS verdict; stay optimistic
+            accepted = true;
+        }
+        synchronized (PROBE_CACHE) {
+            PROBE_CACHE.put(host, new long[]{System.currentTimeMillis(), accepted ? 1 : 0});
+            if (PROBE_CACHE.size() > 512) {
+                PROBE_CACHE.clear();
+            }
+        }
+        return accepted ? "" : "system-tls";
+    }
+
+    private static volatile int probeTimeoutMs = 8000;
+
+    /** Connect timeout for the TLS probe, set by the engine per batch. */
+    public static void setProbeTimeout(int ms) {
+        probeTimeoutMs = Math.max(4000, ms);
+    }
+
+    private static int connectTimeoutMs() {
+        return probeTimeoutMs;
+    }
+
+    private static final java.util.Map<String, long[]> PROBE_CACHE =
+            new java.util.HashMap<String, long[]>();
+    private static final long PROBE_TTL_MS = 60 * 60 * 1000L;
+
+    private static boolean expired(long started) {
+        return System.currentTimeMillis() - started > BUDGET_MS;
+    }
+
+    /**
+     * @return true when a fully downloaded segment carries a still frame with
+     *         silence instead of television (bitrate below {@link #STATIC_KBPS})
+     */
+    static boolean looksStatic(int bytes, double durationSec) {
+        if (bytes <= 0 || durationSec <= 0) {
+            return false;
+        }
+        return (bytes * 8.0 / 1000.0 / durationSec) < STATIC_KBPS;
+    }
+
+    /**
+     * Decodes a playlist body. Some CDNs (stream.mcquack.net, for one) return
+     * a gzip stream while ignoring "Accept-Encoding: identity" and without
+     * sending Content-Encoding, so neither HttpURLConnection nor the caller
+     * decompresses it; without the magic-byte check the playlist looks like
+     * arbitrary bytes and the mirror is rejected as "variant-not-playlist".
+     */
+    static String playlistText(byte[] bytes) {
+        if (bytes == null || bytes.length == 0) {
+            return "";
+        }
+        byte[] data = bytes;
+        if (bytes.length > 2 && (bytes[0] & 0xFF) == 0x1F && (bytes[1] & 0xFF) == 0x8B) {
+            GZIPInputStream in = null;
+            try {
+                in = new GZIPInputStream(new ByteArrayInputStream(bytes));
+                ByteArrayOutputStream out = new ByteArrayOutputStream(bytes.length * 4);
+                byte[] buf = new byte[8192];
+                int n;
+                while ((n = in.read(buf)) > 0) {
+                    out.write(buf, 0, n);
+                    if (out.size() >= MAX_PLAYLIST_BYTES) {
+                        break;
+                    }
+                }
+                data = out.toByteArray();
+            } catch (Throwable ignored) {
+                // not actually gzip: fall through with the raw bytes
+                data = bytes;
+            } finally {
+                if (in != null) {
+                    try {
+                        in.close();
+                    } catch (IOException ignored) {
+                    }
+                }
+            }
+        }
+        return new String(data, java.nio.charset.Charset.forName("UTF-8"));
+    }
+
+    private static boolean looksHtml(String text) {
+        if (text == null) {
+            return false;
+        }
+        String t = text.trim().toLowerCase(Locale.ROOT);
+        return t.startsWith("<!doctype") || t.startsWith("<html") || t.startsWith("<?xml")
+                && !t.contains("<tv");
+    }
+
+    private static final class Body {
+        Net.Response meta = new Net.Response();
+        byte[] bytes = new byte[0];
+    }
+
+    private Body fetchBytes(String url, final int maxBytes, int hardCap) {
+        final Body b = new Body();
+        final ByteArrayOutputStream bos = new ByteArrayOutputStream(16 * 1024);
+        b.meta = Net.fetch(url, Net.headers(
+                "Range", "bytes=0-" + (maxBytes - 1),
+                "Accept", "application/vnd.apple.mpegurl, application/x-mpegurl, "
+                        + "application/x-mpegURL, video/*, audio/*, */*"),
+                connectMs, readMs, hardCap, new Net.BodySink() {
+                    @Override
+                    public void read(InputStream in, Net.Response meta) throws IOException {
+                        byte[] buf = new byte[8192];
+                        int n;
+                        while ((n = in.read(buf)) > 0) {
+                            bos.write(buf, 0, n);
+                            if (bos.size() >= maxBytes) {
+                                break;
+                            }
+                        }
+                    }
+                });
+        b.bytes = bos.toByteArray();
+        return b;
+    }
+}

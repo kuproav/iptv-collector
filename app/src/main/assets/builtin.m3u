@@ -1,0 +1,37 @@
+#EXTM3U
+# Channels verified working from this project's test network.
+# They are merged into the regular sources, so the collector still checks
+# every URL before it can appear in the playlist.
+# 0.3.4 adds measured 1080p/720p mirrors for the federal channels that only
+# had an SD stream, which is why the TV showed so few of them in HD.
+#EXTINF:-1 tvg-id="NTV.ru" tvg-name="НТВ" group-title="Российские федеральные",НТВ
+https://cdn-dvr.ntv.ru/ntv0_hd/index.m3u8
+#EXTINF:-1 tvg-id="STS.ru" tvg-name="СТС" group-title="Российские федеральные",СТС
+http://stream.mcquack.net/138/index.m3u8
+#EXTINF:-1 tvg-id="TNT.ru" tvg-name="ТНТ" group-title="Российские федеральные",ТНТ
+http://stream.mcquack.net/135/index.m3u8
+#EXTINF:-1 tvg-id="TV3.ru" tvg-name="ТВ-3" group-title="Российские федеральные",ТВ-3
+http://stream.mcquack.net/136/index.m3u8
+#EXTINF:-1 tvg-id="Friday.ru" tvg-name="Пятница!" group-title="Российские федеральные",Пятница!
+http://stream.mcquack.net/181/index.m3u8
+#EXTINF:-1 tvg-id="Domashniy.ru" tvg-name="Домашний" group-title="Российские федеральные",Домашний
+http://stream.mcquack.net/227/index.m3u8
+#EXTINF:-1 tvg-id="2x2.ru" tvg-name="2x2" group-title="Российские федеральные",2x2
+http://185.23.80.23:8080/2x2/index.m3u8
+#EXTINF:-1 tvg-id="Mir.ru" tvg-name="Мир" group-title="Российские федеральные",Мир
+http://hls.mirtv.cdnvideo.ru/mirtv-parampublish/mirtv_2500/playlist.m3u8
+#EXTINF:-1 tvg-id="RussiaK.ru" tvg-name="Россия К" group-title="Российские федеральные",Россия К
+https://live.smotrim.ru/vgtrk/0/kultura-hd/index.m3u8
+#EXTINF:-1 tvg-id="Russia1.ru" tvg-name="Россия 1" group-title="Российские федеральные",Россия 1
+http://176.118.197.101/RossiyaHD/index.m3u8
+#EXTINF:-1 tvg-id="Russia24.ru" tvg-name="Россия 24" group-title="Российские федеральные",Россия 24
+https://live.smotrim.ru/vgtrk/0/russia24-hd/index.m3u8
+#EXTINF:-1 tvg-id="Russia24.ru" tvg-name="Россия 24" group-title="Российские федеральные",Россия 24
+http://31.148.5.241/kanal_7/index.m3u8
+#EXTINF:-1 tvg-id="Carousel.ru" tvg-name="Карусель" group-title="Российские федеральные",Карусель
+http://31.148.5.241/kanal_8/index.m3u8
+#EXTINF:-1 tvg-id="ChannelOne.ru" tvg-name="Первый канал" group-title="Российские федеральные",Первый канал
+http://31.148.5.241/kanal_1/index.m3u8
+# 0.5.1: open NTV CDN master with 1080p
+#EXTINF:-1 tvg-id="NTV.ru" tvg-name="НТВ" group-title="Российские федеральные",НТВ
+https://cdn.ntv.ru/ntv0/index.m3u8

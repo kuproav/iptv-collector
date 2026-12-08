@@ -1,0 +1,83 @@
+// IPTV Collector - build configuration.
+// Deliberately dependency-free app module: only the Android framework is used.
+plugins {
+    id 'com.android.application' version '8.1.0'
+}
+
+// GitHub repository used for self-updates ("owner/repo"). CI passes the
+// repository it is building from; a plain local build leaves it empty and the
+// update check stays off.
+def updateRepo = project.findProperty('updateRepo') ?: ''
+// CI keeps the keystore password in a secret; the local value is the default.
+def keystorePassword = System.getenv('KEYSTORE_PASSWORD') ?: 'iptvcollector'
+
+android {
+    namespace 'com.iptvcollector'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.iptvcollector"
+        minSdk 23
+        targetSdk 34
+        versionCode 29
+        versionName "0.5.5"
+        buildConfigField "String", "UPDATE_REPO", "\"${updateRepo}\""
+        // Dependency-free custom runner (no androidx test). See androidTest.
+        testInstrumentationRunner "com.iptvcollector.test.CollectorInstrumentation"
+        // Keep the APK small and fast on ARMv7 / ARM64 TV boxes.
+        // No NDK usage at all; pure Java bytecode for both ABIs.
+    }
+
+    signingConfigs {
+        release {
+            // Local self-signed key so the release APK is directly installable.
+            storeFile file("../keystore/iptv-collector.jks")
+            storePassword keystorePassword
+            keyAlias "iptvcollector"
+            keyPassword keystorePassword
+        }
+    }
+
+    buildTypes {
+        debug {
+            applicationIdSuffix ""
+            minifyEnabled false
+        }
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            signingConfig signingConfigs.release
+        }
+    }
+
+    buildFeatures {
+        // Only used for UPDATE_REPO; nothing else needs a generated class.
+        buildConfig true
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    testOptions {
+        unitTests.returnDefaultValues = true
+    }
+
+    packagingOptions {
+        resources {
+            excludes += ['META-INF/*.kotlin_module', 'META-INF/LICENSE*', 'META-INF/NOTICE*']
+        }
+    }
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+}
+
+dependencies {
+    // Test-only dependencies. The shipped APK has zero third-party libraries.
+    testImplementation 'junit:junit:4.13.2'
+}
