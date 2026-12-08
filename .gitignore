@@ -11,5 +11,5 @@ captures/
 keystore/
 
 # Built artifacts
-dist/*.apk
-dist/*.aab
+dist/**/*.apk
+dist/**/*.aab
