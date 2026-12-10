@@ -512,6 +512,50 @@ public final class ChannelDao {
         }
     }
 
+    /**
+     * Re-points channels at a verified mirror when their preferred stream is no
+     * longer verified.
+     *
+     * <p>The playlist only publishes a channel whose preferred stream passed a
+     * check. One bad pass on that URL - a wake-up before DNS was ready is
+     * enough - therefore dropped a channel that still had dozens of working
+     * mirrors, even though the channel itself was marked available. The
+     * preferred stream is repaired here, so the channel keeps its place in the
+     * playlist instead of disappearing.
+     *
+     * @return number of channels whose preferred stream was replaced
+     */
+    public static int repairPreferred(SQLiteDatabase db, long now) {
+        List<Long> ids = new ArrayList<Long>();
+        Cursor c = null;
+        try {
+            c = db.rawQuery("SELECT c.id FROM channels c"
+                    + " LEFT JOIN streams p ON p.id=c.preferred_stream_id"
+                    + " WHERE (p.id IS NULL OR p.active=0 OR p.status<>1)"
+                    + " AND EXISTS(SELECT 1 FROM streams m WHERE m.channel_id=c.id"
+                    + " AND m.active=1 AND m.status=1)"
+                    + " ORDER BY c.id", null);
+            while (c.moveToNext()) {
+                ids.add(c.getLong(0));
+            }
+        } catch (Exception ignored) {
+        } finally {
+            if (c != null) {
+                c.close();
+            }
+        }
+        int repaired = 0;
+        for (Long id : ids) {
+            Stream best = StreamDao.bestHd(db, id.longValue());
+            if (best == null) {
+                continue;
+            }
+            promoteStream(db, id.longValue(), best.id, now);
+            repaired++;
+        }
+        return repaired;
+    }
+
     /** Persists the stable playlist position of a channel. */
     public static void updateSlot(SQLiteDatabase db, long channelId, int slot) {
         try {

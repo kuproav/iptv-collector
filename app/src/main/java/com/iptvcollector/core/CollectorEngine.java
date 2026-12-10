@@ -127,6 +127,7 @@ public final class CollectorEngine {
             int fedFixed = migrateFederalCategories(db);
             int builtinAdded = migrateBuiltinAssets(db);
             int hqRetry = retryFederalHdOnce(db);
+            int reverify = migrateReverifyUnverified(db);
             int catSources = migrateSourcesCatV1(db);
             int logosFixed = fixBlockedLogos(db);
             Config.migrateEpgSources(context);
@@ -139,12 +140,38 @@ public final class CollectorEngine {
             }
             long now = System.currentTimeMillis();
 
+            // A scheduled pass that starts before the network is back (the box
+            // wakes from sleep and the radio comes up a couple of seconds
+            // later) used to mark the entire catalogue as failing: every check
+            // ended in "dns" and the playlist lost the channels whose mirrors
+            // were fine. Network work is postponed instead; local maintenance
+            // above has already run.
+            boolean online = Net.dnsUsable(Config.connectTimeoutMs(context));
+            if (!online) {
+                Logx.w("net", "Сеть/DNS пока недоступна — сетевые задачи отложены");
+                long later = now + 5 * 60_000L;
+                if (due(db, KV_NEXT_REFRESH)) {
+                    KvDao.putLong(db, KV_NEXT_REFRESH, later);
+                }
+                if (due(db, KV_NEXT_VALIDATE)) {
+                    KvDao.putLong(db, KV_NEXT_VALIDATE, later);
+                }
+                if (due(db, KV_NEXT_RETRY)) {
+                    KvDao.putLong(db, KV_NEXT_RETRY, later);
+                }
+                if (Config.epgEnabled(context) && due(db, KV_NEXT_EPG)) {
+                    KvDao.putLong(db, KV_NEXT_EPG, later);
+                }
+            }
+
             ServiceState.setPhase("refresh");
             Logx.progress("Обновление списка источников…");
-            boolean refreshDue = manual || catSources > 0 || due(db, KV_NEXT_REFRESH);
-            boolean validateDue = manual || builtinAdded > 0 || hqRetry > 0
-                    || catSources > 0 || due(db, KV_NEXT_VALIDATE);
-            boolean retryDue = manual || due(db, KV_NEXT_RETRY);
+            boolean refreshDue = online
+                    && (manual || catSources > 0 || due(db, KV_NEXT_REFRESH));
+            boolean validateDue = online
+                    && (manual || builtinAdded > 0 || hqRetry > 0 || reverify > 0
+                    || catSources > 0 || due(db, KV_NEXT_VALIDATE));
+            boolean retryDue = online && (manual || due(db, KV_NEXT_RETRY));
             // The stored guide may stop covering the current time (an upgrade
             // from a build whose parse was cut short, or a guide without the
             // current programmes). Refresh at once, but not more than twice an
@@ -152,7 +179,7 @@ public final class CollectorEngine {
             boolean epgStale = Config.epgEnabled(context)
                     && KvDao.getLong(db, EpgManager.KV_EPG_UNTIL, 0) < now;
             long epgAttempt = KvDao.getLong(db, EpgManager.KV_EPG_ATTEMPT, 0);
-            boolean epgDue = Config.epgEnabled(context) && (epgStale
+            boolean epgDue = online && Config.epgEnabled(context) && (epgStale
                     ? (epgAttempt == 0 || now - epgAttempt > 2 * 3600_000L)
                     : (manual || due(db, KV_NEXT_EPG)));
             if (!refreshDue && !validateDue && !retryDue && !epgDue) {
@@ -187,26 +214,35 @@ public final class CollectorEngine {
             if (validateDue) {
                 ValidateResult vr = validate(db, Config.batchValidate(context), false);
                 long done = System.currentTimeMillis();
-                KvDao.putLong(db, KV_LAST_VALIDATION, done);
-                KvDao.putLong(db, KV_NEXT_RETRY, done
-                        + Config.retryHours(context) * 3600_000L);
-                if (vr.remaining > 0) {
-                    // Large catalogues cannot be checked in one pass; continue
-                    // with the next slice instead of waiting for the full cycle.
-                    KvDao.putLong(db, KV_NEXT_VALIDATE, done + 60_000L);
-                    Logx.i("check", "Осталось проверить " + vr.remaining
-                            + " каналов — проверка будет продолжена");
+                if (vr.deferred) {
+                    // network still coming up: try again soon, keep everything
+                    KvDao.putLong(db, KV_NEXT_VALIDATE, done + 5 * 60_000L);
                 } else {
-                    KvDao.putLong(db, KV_NEXT_VALIDATE, done
-                            + Config.validateHours(context) * 3600_000L);
+                    KvDao.putLong(db, KV_LAST_VALIDATION, done);
+                    KvDao.putLong(db, KV_NEXT_RETRY, done
+                            + Config.retryHours(context) * 3600_000L);
+                    if (vr.remaining > 0) {
+                        // Large catalogues cannot be checked in one pass; continue
+                        // with the next slice instead of waiting for the full cycle.
+                        KvDao.putLong(db, KV_NEXT_VALIDATE, done + 60_000L);
+                        Logx.i("check", "Осталось проверить " + vr.remaining
+                                + " каналов — проверка будет продолжена");
+                    } else {
+                        KvDao.putLong(db, KV_NEXT_VALIDATE, done
+                                + Config.validateHours(context) * 3600_000L);
+                    }
+                    changed = true;
                 }
-                changed = true;
             } else if (retryDue) {
-                validate(db, Config.batchRetry(context), true);
-                KvDao.putLong(db, KV_NEXT_RETRY, System.currentTimeMillis()
-                        + Config.retryHours(context) * 3600_000L);
-                KvDao.putLong(db, KV_LAST_VALIDATION, System.currentTimeMillis());
-                changed = true;
+                ValidateResult rr = validate(db, Config.batchRetry(context), true);
+                if (rr.deferred) {
+                    KvDao.putLong(db, KV_NEXT_RETRY, System.currentTimeMillis() + 5 * 60_000L);
+                } else {
+                    KvDao.putLong(db, KV_NEXT_RETRY, System.currentTimeMillis()
+                            + Config.retryHours(context) * 3600_000L);
+                    KvDao.putLong(db, KV_LAST_VALIDATION, System.currentTimeMillis());
+                    changed = true;
+                }
             }
 
             ServiceState.setPhase("playlist");
@@ -886,6 +922,45 @@ public final class CollectorEngine {
         }
         KvDao.put(db, "retry_hq_v4", "1");
         return queues;
+    }
+
+    /**
+     * One-time 0.5.6 step: queue every channel whose preferred stream is not
+     * verified for an immediate re-check.
+     *
+     * <p>Before this version a pass that ran before the network was ready
+     * marked hundreds of streams as failing with "dns". The channels kept
+     * working mirrors, so they stayed "available" and were not due again for a
+     * whole day - which is how the federal block vanished. Their checks are
+     * reset once after the update, so the playlist recovers on the first pass
+     * instead of the next day.
+     *
+     * @return number of channels re-queued (0 = nothing to do)
+     */
+    private int migrateReverifyUnverified(SQLiteDatabase db) {
+        if (!KvDao.get(db, "reverify_unverified_v056", "").isEmpty()) {
+            return 0;
+        }
+        int queued = 0;
+        try {
+            // Only channels that were checked before: untested ones
+            // (last_check=0) are already first in the queue, and resetting the
+            // whole catalogue would only bury the stranded channels.
+            queued = db.compileStatement("UPDATE channels SET last_check=0 WHERE pinned=0"
+                    + " AND last_check>0 AND id IN (SELECT c.id FROM channels c"
+                    + " LEFT JOIN streams p ON p.id=c.preferred_stream_id"
+                    + " WHERE p.id IS NULL OR p.active=0 OR p.status<>1)")
+                    .executeUpdateDelete();
+        } catch (Throwable t) {
+            Logx.w("engine", "Не удалось поставить каналы в очередь проверки: "
+                    + t.getClass().getSimpleName());
+            return 0;
+        }
+        KvDao.put(db, "reverify_unverified_v056", "1");
+        if (queued > 0) {
+            Logx.i("engine", "Каналы без проверенного потока поставлены в очередь: " + queued);
+        }
+        return queued;
     }
 
     /**
@@ -1780,6 +1855,8 @@ public final class CollectorEngine {
         public int checked;
         public int available;
         public int remaining;
+        /** Set when the pass did not run because name resolution was down. */
+        public boolean deferred;
     }
 
     public ValidateResult validate(SQLiteDatabase db, int budget, boolean onlyUnavailable) {
@@ -1788,6 +1865,16 @@ public final class CollectorEngine {
         long before = now - (onlyUnavailable
                 ? Config.retryHours(context) * 3600_000L
                 : Config.validateHours(context) * 3600_000L);
+        if (!Net.dnsUsable(Config.connectTimeoutMs(context))) {
+            // Nothing would be proven: every check would fail with "dns" and
+            // the verified state of hundreds of streams would be thrown away.
+            Logx.w("check", "Сеть/DNS недоступна — проверка каналов отложена");
+            out.deferred = true;
+            out.remaining = ChannelDao.countDue(db, before, onlyUnavailable,
+                    Config.hideForeign(context));
+            return out;
+        }
+
         List<Channel> batch = ChannelDao.due(db, before, budget, onlyUnavailable,
                 Config.hideForeign(context));
         if (batch.isEmpty() && onlyUnavailable) {
@@ -1813,6 +1900,7 @@ public final class CollectorEngine {
         int ok = 0;
         int replaced = 0;
         int probed = 0;
+        int deferred = 0;
         try {
             List<CheckJob> jobs = new ArrayList<CheckJob>();
             for (Channel ch : batch) {
@@ -1855,7 +1943,13 @@ public final class CollectorEngine {
                     res = new StreamChecker.Result();
                     res.reason = "check-failed";
                 }
-                boolean channelOk = applyResult(db, job, res, checker);
+                int verdict = applyResult(db, job, res, checker);
+                if (verdict < 0) {
+                    // network dropped mid-pass: nothing proven, nothing recorded
+                    deferred++;
+                    continue;
+                }
+                boolean channelOk = verdict > 0;
                 done++;
                 if (channelOk) {
                     ok++;
@@ -1896,6 +1990,7 @@ public final class CollectorEngine {
         Logx.i("check", "Проверено " + done + " каналов, доступно " + ok
                 + (replaced > 0 ? ", заменено ссылок: " + replaced : "")
                 + (probed > 0 ? ", новых ссылок проверено: " + probed : "")
+                + (deferred > 0 ? ", отложено из-за сети: " + deferred : "")
                 + (out.remaining > 0 ? ", в очереди ещё " + out.remaining : ""));
         return out;
     }
@@ -1950,6 +2045,11 @@ public final class CollectorEngine {
             }
             tested++;
             if (!res.ok) {
+                if (isOutage(res)) {
+                    // network dropped: the mirror stays untested instead of bad
+                    tested--;
+                    continue;
+                }
                 StreamDao.recordFail(db, job.stream.id, 0, now, Config.failThreshold(context));
                 if (logged < 8) {
                     logged++;
@@ -1991,9 +2091,19 @@ public final class CollectorEngine {
         boolean ok;
     }
 
-    private boolean applyResult(SQLiteDatabase db, CheckJob job, StreamChecker.Result res,
-                               StreamChecker checker) {
+    /**
+     * Records one check result.
+     *
+     * @return 1 when the channel ended up available, 0 when it did not,
+     *         -1 when nothing could be proven (name resolution died mid-pass)
+     *         and no row was touched
+     */
+    private int applyResult(SQLiteDatabase db, CheckJob job, StreamChecker.Result res,
+                            StreamChecker checker) {
         long now = System.currentTimeMillis();
+        if (isOutage(res)) {
+            return -1;
+        }
         if (res.reason != null && res.reason.startsWith("stale-window")) {
             Logx.w("check", "Битое окно плейлиста у «"
                     + Text.oneLine(job.channel.name, 50) + "»: самый старый сегмент уже удалён");
@@ -2020,7 +2130,7 @@ public final class CollectorEngine {
                         + (label.isEmpty() ? "" : " (" + label + ")") + ": "
                         + Text.oneLine(hd.url, 80));
             }
-            return true;
+            return 1;
         }
         StreamDao.recordFail(db, job.stream.id,
                 res.hardFail ? Math.max(0, threshold - 1) : job.stream.failStreak,
@@ -2038,6 +2148,19 @@ public final class CollectorEngine {
             status = ChannelDao.STATUS_UNKNOWN;
         }
         ChannelDao.afterCheck(db, job.channel.id, now, false, job.stream.id, streak, status);
+        // The channel stays available through a mirror: point the playlist at
+        // that verified mirror at once. Otherwise the playlist join
+        // (preferred stream must be verified) would hide the channel until the
+        // next full pass, which is exactly how the federal block disappeared.
+        if (okCount > 0) {
+            Stream mirror = StreamDao.bestHd(db, job.channel.id);
+            if (mirror != null && mirror.id != job.stream.id) {
+                ChannelDao.promoteStream(db, job.channel.id, mirror.id, now);
+                Logx.i("check", "Основной поток не открылся — выбран проверенный: «"
+                        + Text.oneLine(job.channel.name, 45) + "» ("
+                        + Text.oneLine(String.valueOf(res.reason), 40) + ")");
+            }
+        }
         if (res.hardFail) {
             Logx.w("check", "Плеер не откроет HTTPS («" + Text.oneLine(job.channel.name, 45)
                     + "»): сертификат не принят системным хранилищем");
@@ -2045,7 +2168,23 @@ public final class CollectorEngine {
             Logx.w("check", "Канал недоступен: " + Text.oneLine(job.channel.name, 60) + " ("
                     + res.reason + ")");
         }
-        return false;
+        return 0;
+    }
+
+    /**
+     * True when a failed check says nothing about the stream: the box itself
+     * could not resolve anything at that moment. Such results are never
+     * written to the database.
+     */
+    private boolean isOutage(StreamChecker.Result res) {
+        if (res == null || res.ok) {
+            return false;
+        }
+        String reason = res.reason == null ? "" : res.reason;
+        if (!reason.startsWith("dns")) {
+            return false;
+        }
+        return !Net.dnsUsable(Config.connectTimeoutMs(context));
     }
 
     /** Looks for a different URL of the same channel; never invents URLs. */
@@ -2063,6 +2202,10 @@ public final class CollectorEngine {
                 }
                 tried++;
                 StreamChecker.Result r = checker.check(cand.url);
+                if (isOutage(r)) {
+                    // network gone: do not judge the mirror
+                    return alt;
+                }
                 long now = System.currentTimeMillis();
                 if (r.ok) {
                     StreamDao.recordOk(db, cand.id, r.latencyMs, r.contentType, r.hls,
@@ -2088,6 +2231,16 @@ public final class CollectorEngine {
     // --------------------------------------------------------------- playlist
 
     public PlaylistGenerator.Result generatePlaylist() {
+        try {
+            SQLiteDatabase db = Db.get(context).getWritableDatabase();
+            int fixed = ChannelDao.repairPreferred(db, System.currentTimeMillis());
+            if (fixed > 0) {
+                Logx.i("playlist", "Основной поток заменён проверенным зеркалом: " + fixed);
+            }
+        } catch (Throwable t) {
+            Logx.w("playlist", "Не удалось восстановить основные потоки: "
+                    + t.getClass().getSimpleName());
+        }
         return new PlaylistGenerator(context).generate();
     }
 

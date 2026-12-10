@@ -520,4 +520,22 @@ public final class UpdateChecker {
     static boolean sameVersion(String a, String b) {
         return Arrays.equals(parse(a), parse(b));
     }
+
+    /**
+     * Compares two versions numerically: positive when {@code a} is newer than
+     * {@code b}, negative when older, zero when equal. Visible for tests, so a
+     * version bump does not need the test file to be edited.
+     */
+    static int compare(String a, String b) {
+        int[] x = parse(a);
+        int[] y = parse(b);
+        for (int i = 0; i < Math.max(x.length, y.length); i++) {
+            int m = i < x.length ? x[i] : 0;
+            int n = i < y.length ? y[i] : 0;
+            if (m != n) {
+                return m > n ? 1 : -1;
+            }
+        }
+        return 0;
+    }
 }

@@ -485,6 +485,14 @@ public final class Net {
     private static final Map<String, long[]> DNS_CACHE = new ConcurrentHashMap<String, long[]>();
     private static final int DNS_CACHE_SIZE = 256;
     private static final long DNS_TTL_MS = 10 * 60 * 1000L;
+    /**
+     * A failed lookup is cached for a few seconds only. Ten minutes was wrong:
+     * right after a wake the box runs a scheduled pass while the radio is still
+     * coming up, every host resolves as "dns", and the cached negatives then
+     * made the whole pass fail again for another ten minutes even after the
+     * network was back.
+     */
+    private static final long DNS_FAIL_TTL_MS = 20 * 1000L;
     private static final ExecutorService DNS_EXEC =
             Executors.newFixedThreadPool(2, new java.util.concurrent.ThreadFactory() {
                 @Override
@@ -536,8 +544,60 @@ public final class Net {
         if (DNS_CACHE.size() > DNS_CACHE_SIZE) {
             DNS_CACHE.clear();
         }
-        DNS_CACHE.put(host, new long[]{ok ? 1 : 0, now + DNS_TTL_MS});
+        DNS_CACHE.put(host, new long[]{ok ? 1 : 0, now + (ok ? DNS_TTL_MS : DNS_FAIL_TTL_MS)});
         return ok ? "" : "dns";
+    }
+
+    // ------------------------------------------------------------ outage probe
+
+    private static volatile long dnsProbeUntil;
+    private static volatile boolean dnsProbeOk = true;
+
+    /**
+     * True when name resolution works at all right now.
+     *
+     * <p>Needed to tell a genuinely dead stream (its own host does not
+     * resolve) from a box-wide outage: after a wake the network sometimes
+     * comes up seconds after the scheduled pass starts, and in that window
+     * every single check fails with "dns". Recording those as stream failures
+     * used to wipe the verified state of the whole catalogue, so a pass is
+     * postponed instead. The answer is cached only briefly - a positive for a
+     * minute, a negative for 15 seconds - so recovery is noticed at once.
+     */
+    public static boolean dnsUsable(int timeoutMs) {
+        long now = System.currentTimeMillis();
+        if (now < dnsProbeUntil) {
+            return dnsProbeOk;
+        }
+        boolean ok = resolveNow("connectivitycheck.gstatic.com", timeoutMs)
+                || resolveNow("raw.githubusercontent.com", timeoutMs);
+        dnsProbeOk = ok;
+        dnsProbeUntil = System.currentTimeMillis() + (ok ? 60_000L : 15_000L);
+        return ok;
+    }
+
+    private static boolean resolveNow(final String host, int timeoutMs) {
+        Future<Boolean> f = null;
+        try {
+            f = DNS_EXEC.submit(new Callable<Boolean>() {
+                @Override
+                public Boolean call() {
+                    try {
+                        InetAddress[] all = InetAddress.getAllByName(host);
+                        return all != null && all.length > 0;
+                    } catch (Exception e) {
+                        return Boolean.FALSE;
+                    }
+                }
+            });
+            Boolean r = f.get(Math.max(1500, timeoutMs), TimeUnit.MILLISECONDS);
+            return r != null && r.booleanValue();
+        } catch (Exception e) {
+            if (f != null) {
+                f.cancel(true);
+            }
+            return false;
+        }
     }
 
     private static boolean isIpLiteral(String host) {
