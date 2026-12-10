@@ -19,8 +19,8 @@ android {
         applicationId "com.iptvcollector"
         minSdk 23
         targetSdk 34
-        versionCode 31
-        versionName "0.5.7"
+        versionCode 32
+        versionName "0.5.8"
         buildConfigField "String", "UPDATE_REPO", "\"${updateRepo}\""
         // Dependency-free custom runner (no androidx test). See androidTest.
         testInstrumentationRunner "com.iptvcollector.test.CollectorInstrumentation"

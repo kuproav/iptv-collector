@@ -11,6 +11,7 @@ import com.iptvcollector.m3u.M3uParser;
 import com.iptvcollector.playlist.PlaylistBuilder;
 import com.iptvcollector.util.AtomicFiles;
 import com.iptvcollector.util.Categories;
+import com.iptvcollector.util.Federal;
 import com.iptvcollector.util.GuideNames;
 import com.iptvcollector.util.Logos;
 import com.iptvcollector.util.PlaylistOrdering;
@@ -121,6 +122,9 @@ public final class PlaylistGenerator {
             item.latencyMs = ch.streamLatency;
             item.failStreak = ch.streamFailStreak;
             item.lastOk = ch.streamLastOk;
+            if (Categories.RU_FEDERAL.equals(ch.category)) {
+                item.federalSlot = Federal.indexOf(ch.name, ch.tvgIdBase);
+            }
             items.add(item);
         }
         if (items.isEmpty()) {
@@ -135,35 +139,11 @@ public final class PlaylistGenerator {
         // failure streak, then the freshest success. A 1080p duplicate must
         // not lose to the 576p row that happened to have the lower slot
         // number, and of two 1080p mirrors the faster one wins.
-        List<PlaylistBuilder.Item> unique = new ArrayList<PlaylistBuilder.Item>(items.size());
-        Set<String> seenUrls = new HashSet<String>();
-        Map<String, Integer> byName = new HashMap<String, Integer>();
-        for (PlaylistBuilder.Item it : items) {
-            if (Text.isBlank(it.name) || !Urls.isHttp(it.url)) {
-                continue;
-            }
-            if (!seenUrls.add(Urls.key(it.url))) {
-                continue;
-            }
-            String group = Text.attr(it.group);
-            if (group.isEmpty()) {
-                group = "Другие";
-            }
-            String nameKey = group + "|" + Text.nameKey(it.name);
-            Integer at = byName.get(nameKey);
-            if (at != null) {
-                PlaylistBuilder.Item kept = unique.get(at);
-                if (Quality.isBetterStream(it.height, it.latencyMs, it.failStreak, it.lastOk,
-                        kept.height, kept.latencyMs, kept.failStreak, kept.lastOk)) {
-                    unique.set(at, it);
-                }
-                continue;
-            }
-            byName.put(nameKey, unique.size());
-            unique.add(it);
+        List<PlaylistBuilder.Item> sorted = uniqueItems(items);
+        if (sorted.isEmpty()) {
+            out.reason = "no-usable-items";
+            return out;
         }
-        // the order is already final (PlaylistOrdering); do not re-sort
-        List<PlaylistBuilder.Item> sorted = unique;
         // The guide URL is advertised unconditionally (0.3.5): a playlist
         // generated before the first epg.xml existed used to stay without
         // url-tvg forever, and the player then never learned where the guide
@@ -212,6 +192,62 @@ public final class PlaylistGenerator {
 
     public static int lastCount(Context c) {
         return (int) KvDao.getLong(Db.get(c).getReadableDatabase(), KV_LAST_COUNT, 0);
+    }
+
+    /**
+     * Drops the entries that would duplicate another one: the same URL twice,
+     * the same (group, name) twice, and the same federal slot twice.
+     *
+     * <p>The federal rule matters because one channel can arrive from two
+     * sources under two names - «Россия К» from the built-in list and «Россия
+     * Культура HD» from DRM Play - and each copy used to take a position in the
+     * federal block. Of two copies the better stream wins (see
+     * {@link Quality#isBetterStream}).
+     *
+     * <p>Pure function, so a unit test can cover the rules without a database.
+     */
+    static List<PlaylistBuilder.Item> uniqueItems(List<PlaylistBuilder.Item> items) {
+        List<PlaylistBuilder.Item> unique = new ArrayList<PlaylistBuilder.Item>(items.size());
+        Set<String> seenUrls = new HashSet<String>();
+        Map<String, Integer> byName = new HashMap<String, Integer>();
+        Map<Integer, Integer> byFederalSlot = new HashMap<Integer, Integer>();
+        for (PlaylistBuilder.Item it : items) {
+            if (Text.isBlank(it.name) || !Urls.isHttp(it.url)) {
+                continue;
+            }
+            if (!seenUrls.add(Urls.key(it.url))) {
+                continue;
+            }
+            if (it.federalSlot >= 0) {
+                Integer at = byFederalSlot.get(it.federalSlot);
+                if (at != null) {
+                    PlaylistBuilder.Item kept = unique.get(at);
+                    if (Quality.isBetterStream(it.height, it.latencyMs, it.failStreak, it.lastOk,
+                            kept.height, kept.latencyMs, kept.failStreak, kept.lastOk)) {
+                        unique.set(at, it);
+                    }
+                    continue;
+                }
+                byFederalSlot.put(it.federalSlot, unique.size());
+            }
+            String group = Text.attr(it.group);
+            if (group.isEmpty()) {
+                group = "Другие";
+            }
+            String nameKey = group + "|" + Text.nameKey(it.name);
+            Integer at = byName.get(nameKey);
+            if (at != null) {
+                PlaylistBuilder.Item kept = unique.get(at);
+                if (Quality.isBetterStream(it.height, it.latencyMs, it.failStreak, it.lastOk,
+                        kept.height, kept.latencyMs, kept.failStreak, kept.lastOk)) {
+                    unique.set(at, it);
+                }
+                continue;
+            }
+            byName.put(nameKey, unique.size());
+            unique.add(it);
+        }
+        return unique;
     }
 
     /**

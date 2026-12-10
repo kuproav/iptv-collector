@@ -29,6 +29,14 @@ public final class PlaylistBuilder {
         public int failStreak;
         /** When the stream last answered; the freshest one wins the last tie. */
         public long lastOk;
+        /**
+         * Federal slot 0..19 when the entry is one of the twenty federal
+         * channels, else -1. The playlist keeps exactly one entry per slot:
+         * the same channel imported from two sources under different names
+         * ("Россия К" from the built-in list, "Россия Культура HD" from DRM
+         * Play) otherwise filled two positions of the federal block.
+         */
+        public int federalSlot = -1;
 
         public Item() {
         }
