@@ -59,6 +59,12 @@ public final class StreamChecker {
     private static final int MAX_SEGMENT_BYTES = 256 * 1024;
     private static final long BUDGET_MS = 40 * 1000L;
     /**
+     * The measured payload rate must exceed the advertised bitrate by this
+     * factor before a stream counts as too slow. See the throughput comment in
+     * {@link #check(String)}.
+     */
+    private static final double SLOW_HEADROOM = 1.25;
+    /**
      * Below this content bitrate a segment is a still frame with silence, not
      * television: "no subscription"/"geoblock" cards measure ~60 kbit/s while
      * the cheapest real channels (radio with a logo) start at ~500 kbit/s.
@@ -257,10 +263,16 @@ public final class StreamChecker {
         }
         // Real throughput of the segment: a stream that needs almost all of the
         // measured bandwidth will stutter even though every request succeeds.
-        long segMs = Math.max(1L, seg.meta.latencyMs);
-        r.throughputBps = seg.bytes.length * 8000L / segMs;
+        // Only the time spent reading the body counts: on a fast CDN a 256 KB
+        // sample is fetched in less time than the connection takes to open, so
+        // the whole-request time made every high-bitrate stream look "slow"
+        // (that is how «Мир» and other federal HD feeds disappeared while
+        // playing perfectly). The headroom is 25 %, not 100 %: a player keeps
+        // several segments buffered, and demanding twice the bitrate rejected
+        // streams that are perfectly watchable.
+        r.throughputBps = throughputBps(seg.bytes.length, seg.meta.latencyMs, seg.meta.headerMs);
         long need = r.bitrate > 0 ? r.bitrate : 2_000_000L;
-        if (r.throughputBps < need * 2) {
+        if (r.throughputBps < need * SLOW_HEADROOM) {
             r.ok = false;
             r.slow = true;
             r.reason = "slow:" + (r.throughputBps / 1000) + "<" + (need / 1000);
@@ -370,6 +382,23 @@ public final class StreamChecker {
             return false;
         }
         return (bytes * 8.0 / 1000.0 / durationSec) < STATIC_KBPS;
+    }
+
+    /**
+     * Payload rate of a segment in bits per second, measured over the body
+     * transfer only: the name lookup, connect and header wait are subtracted
+     * from the total request time. A 256 KB sample arrives in ~150 ms on a
+     * 13 Mbit/s link while the connection setup alone can take 100-200 ms, so
+     * counting them made fast streams look slow.
+     *
+     * @param bytes     payload size
+     * @param latencyMs whole request time
+     * @param headerMs  time until the response headers (0 when unknown)
+     */
+    static long throughputBps(int bytes, long latencyMs, long headerMs) {
+        long setup = Math.max(0L, headerMs);
+        long transfer = Math.max(1L, latencyMs - setup);
+        return bytes * 8000L / transfer;
     }
 
     /**

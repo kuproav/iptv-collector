@@ -128,6 +128,7 @@ public final class CollectorEngine {
             int builtinAdded = migrateBuiltinAssets(db);
             int hqRetry = retryFederalHdOnce(db);
             int reverify = migrateReverifyUnverified(db);
+            int fedReverify = migrateReverifyFederalSlow(db);
             int catSources = migrateSourcesCatV1(db);
             int logosFixed = fixBlockedLogos(db);
             Config.migrateEpgSources(context);
@@ -170,7 +171,7 @@ public final class CollectorEngine {
                     && (manual || catSources > 0 || due(db, KV_NEXT_REFRESH));
             boolean validateDue = online
                     && (manual || builtinAdded > 0 || hqRetry > 0 || reverify > 0
-                    || catSources > 0 || due(db, KV_NEXT_VALIDATE));
+                    || fedReverify > 0 || catSources > 0 || due(db, KV_NEXT_VALIDATE));
             boolean retryDue = online && (manual || due(db, KV_NEXT_RETRY));
             // The stored guide may stop covering the current time (an upgrade
             // from a build whose parse was cut short, or a guide without the
@@ -961,6 +962,47 @@ public final class CollectorEngine {
             Logx.i("engine", "Каналы без проверенного потока поставлены в очередь: " + queued);
         }
         return queued;
+    }
+
+    /**
+     * One-time 0.5.7 step: let the federal channels be re-checked.
+     *
+     * <p>Until 0.5.7 the throughput test divided a 256 KB segment sample by the
+     * whole request time - name lookup, connect, headers and body. On a fast
+     * link the fixed part dominates a small sample, so a 6.6 Mbit/s federal
+     * stream "measured" 5-8 Mbit/s and was declared slow. «Мир» and other HD
+     * feeds disappeared from the playlist while playing perfectly. The
+     * measurement is fixed in this build; the stored verdicts are not, so every
+     * federal channel is queued once and the block is complete on the first
+     * pass after the update.
+     *
+     * @return number of channels re-queued (0 = nothing to do)
+     */
+    private int migrateReverifyFederalSlow(SQLiteDatabase db) {
+        if (!KvDao.get(db, "reverify_federal_v057", "").isEmpty()) {
+            return 0;
+        }
+        int channels = 0;
+        try {
+            // Unverified streams only: a verified preferred stream keeps the
+            // channel in the playlist while its mirrors are checked again.
+            db.compileStatement("UPDATE streams SET status=0, fail_streak=0,"
+                    + " last_checked=0 WHERE active=1 AND status<>1 AND channel_id IN"
+                    + " (SELECT id FROM channels WHERE category='ru_federal')")
+                    .executeUpdateDelete();
+            channels = db.compileStatement("UPDATE channels SET last_check=0,"
+                    + " fail_streak=0 WHERE category='ru_federal'")
+                    .executeUpdateDelete();
+        } catch (Throwable t) {
+            Logx.w("engine", "Не удалось поставить федеральные каналы в очередь: "
+                    + t.getClass().getSimpleName());
+            return 0;
+        }
+        KvDao.put(db, "reverify_federal_v057", "1");
+        if (channels > 0) {
+            Logx.i("engine", "Федеральные каналы поставлены в очередь проверки: " + channels);
+        }
+        return channels;
     }
 
     /**

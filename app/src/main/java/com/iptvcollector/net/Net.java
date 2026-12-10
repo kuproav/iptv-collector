@@ -50,7 +50,16 @@ public final class Net {
         public long contentLength = -1;
         public long bytesRead;
         public int redirects;
+        /** Total time of the request: name lookup, connect, headers and body. */
         public long latencyMs;
+        /**
+         * Time until the response headers arrived. The difference to
+         * {@link #latencyMs} is the time spent reading the body, which is what
+         * a throughput estimate has to use: on a fast link a small sample
+         * (256 KB) is dominated by name lookup and connection setup, and
+         * dividing it by the whole request time understates the rate by half.
+         */
+        public long headerMs;
         public String error = "";
         public boolean truncated;
 
@@ -135,6 +144,7 @@ public final class Net {
                     }
                     int code = c.getResponseCode();
                     meta.status = code;
+                    meta.headerMs = System.currentTimeMillis() - started;
                     meta.contentType = safe(c.getContentType());
                     meta.etag = safe(c.getHeaderField("ETag"));
                     meta.lastModified = safe(c.getHeaderField("Last-Modified"));
@@ -317,6 +327,7 @@ public final class Net {
                     meta.dateHeader = value;
                 }
             }
+            meta.headerMs = System.currentTimeMillis() - started;
             if (meta.status >= 200 && meta.status < 300 && sink != null) {
                 InputStream bodyIn = chunked ? new ChunkedInputStream(in) : in;
                 LimitedInputStream limited = new LimitedInputStream(bodyIn, maxBytes);

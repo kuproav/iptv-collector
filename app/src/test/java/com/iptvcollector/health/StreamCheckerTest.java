@@ -32,4 +32,20 @@ public class StreamCheckerTest {
         assertFalse(StreamChecker.looksStatic(1000, 0));
         assertFalse(StreamChecker.looksStatic(-5, -1));
     }
+
+    @Test
+    public void throughputIgnoresConnectionSetup() {
+        int sample = 256 * 1024;
+        // «Мир» as measured on the TX5: 256 KB in 260 ms total, ~100 ms of it
+        // the name lookup and TCP connect. The payload rate is ~13 Mbit/s, not
+        // the 8 Mbit/s the whole request time suggests.
+        long rate = StreamChecker.throughputBps(sample, 260, 100);
+        assertTrue("rate should exceed 12 Mbit/s, was " + rate, rate > 12_000_000L);
+        // Without a header measurement (0) the whole request time is used.
+        long raw = StreamChecker.throughputBps(sample, 260, 0);
+        assertTrue(raw < rate);
+        // A guard against a negative or zero duration.
+        assertTrue(StreamChecker.throughputBps(sample, 0, 0) > 0);
+        assertTrue(StreamChecker.throughputBps(sample, 100, 400) > 0);
+    }
 }
