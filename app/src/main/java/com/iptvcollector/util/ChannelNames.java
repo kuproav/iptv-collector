@@ -69,6 +69,15 @@ public final class ChannelNames {
             return "";
         }
         String shift = shiftOf(raw);
+        // Federal channels have many spellings ("Россия К" / "Россия Культура",
+        // "Матч ТВ" / "MATCH TV"). A shift feed is never the same channel, so
+        // the federal shortcut is skipped when the name carries (+N).
+        if (shift.isEmpty() && !Federal.isForeignCountry(tvgId)) {
+            int fed = Federal.indexOf(raw, tvgId);
+            if (fed >= 0) {
+                return "fed:" + fed;
+            }
+        }
         String s = Text.lower(raw);
         s = GuideNames.forMatch(s);
         s = QUALITY.matcher(s).replaceAll(" ");
@@ -91,6 +100,11 @@ public final class ChannelNames {
             key = key.isEmpty() ? shift : key + "|" + shift;
         }
         return key;
+    }
+
+    /** True when the name is a time-shifted feed: "(+1)" or a trailing " +2". */
+    public static boolean isShiftName(String name) {
+        return !shiftOf(name == null ? "" : name).isEmpty();
     }
 
     /**

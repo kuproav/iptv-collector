@@ -7,6 +7,7 @@ import android.database.sqlite.SQLiteStatement;
 import com.iptvcollector.m3u.M3uEntry;
 import com.iptvcollector.util.Categorizer;
 import com.iptvcollector.util.Categories;
+import com.iptvcollector.util.ChannelNames;
 import com.iptvcollector.util.Federal;
 import com.iptvcollector.util.Quality;
 import com.iptvcollector.util.RussianNames;
@@ -33,31 +34,53 @@ public final class ChannelDao {
     // ------------------------------------------------------------ identity
 
     /**
-     * Identity key:
-     * 1) tvg-id without the "@quality" suffix when it is meaningful;
-     * 2) otherwise the exactly normalized channel name (never fuzzy matching).
+     * Identity key: the canonical name (transliterated, without quality tags)
+     * plus a country or time-shift variant; federal channels collapse to their
+     * approved slot ("fed:5"), so "Россия К" and "Россия Культура HD" are one
+     * row. Loose name matching is deliberate: the same channel arrives in
+     * Cyrillic from the provider and in Latin from public lists.
+     *
+     * <p>The name is normalized exactly as the row stores it - provider marks
+     * removed and the Russian spelling restored - because the same function
+     * keys existing rows during a migration. Computing the key from the raw
+     * Latin name while storing the Cyrillic one made every later import create
+     * a second, streamless channel ("Crimea 24" next to "Крым 24").</p>
      */
     public static String dedupKey(M3uEntry e) {
-        String base = Text.tvgIdBase(e.tvgId);
-        if (Text.isUsableTvgId(base)) {
-            return "id:" + Text.lower(base);
-        }
-        String key = Text.nameKey(e.displayName());
-        if (key.length() < 4 || isGenericName(key)) {
+        String name = RussianNames.apply(Text.stripMarkers(Text.trim(e.displayName())), e.tvgId);
+        String key = ChannelNames.identity(name, e.tvgId);
+        if (key.length() < 3 || isGenericName(key)) {
             return "";
         }
-        return "n:" + key;
+        return "c:" + key;
     }
 
     private static boolean isGenericName(String key) {
-        String[] generic = {"tv", "тв", "канал", "channel", "live", "прямой эфир", "тест",
-                "test", "hd", "music", "кино", "спорт", "новости", "радио", "stream"};
+        String[] generic = {"tv", "тв", "канал", "channel", "live", "прямой эфир",
+                "тест", "test", "hd", "music", "кино", "спорт", "новости", "радио",
+                "stream", "radio"};
         for (String g : generic) {
             if (key.equals(g)) {
                 return true;
             }
         }
         return false;
+    }
+
+    /** True when this exact stream already has a row (its url_key is unique). */
+    private static boolean streamUrlTaken(SQLiteDatabase db, String urlKey) {
+        Cursor c = null;
+        try {
+            c = db.rawQuery("SELECT 1 FROM streams WHERE url_key=?",
+                    new String[]{urlKey});
+            return c != null && c.moveToFirst();
+        } catch (Exception e) {
+            return false;
+        } finally {
+            if (c != null) {
+                c.close();
+            }
+        }
     }
 
     // -------------------------------------------------------------- upsert
@@ -71,6 +94,7 @@ public final class ChannelDao {
         private final SQLiteStatement actStream;
         private final SQLiteStatement setPreferred;
         private final SQLiteStatement updStreamHeight;
+        private final SQLiteStatement updStreamUrl;
 
         public int created;
         public int updated;
@@ -95,6 +119,7 @@ public final class ChannelDao {
                     + "WHERE id=? AND preferred_stream_id=0");
             updStreamHeight = db.compileStatement("UPDATE streams SET height=? "
                     + "WHERE id=? AND height<?");
+            updStreamUrl = db.compileStatement("UPDATE streams SET url=?, active=1 WHERE id=?");
         }
 
         /** @return true when the entry was accepted */
@@ -104,14 +129,14 @@ public final class ChannelDao {
                 skipped++;
                 return false;
             }
-            // Time-shifted mirrors advertise the channel's full resolution but
-            // play another hour; they must not compete with the live stream.
-            if (e.url.contains("req_offset_")) {
+            String name = Text.trim(e.displayName());
+            if (name.isEmpty()) {
                 skipped++;
                 return false;
             }
-            String name = Text.trim(e.displayName());
-            if (name.isEmpty()) {
+            // Time-shifted copies advertise the channel's full resolution but
+            // play another hour; they must not become channels or mirrors.
+            if (Urls.isTimeShift(e.url) || ChannelNames.isShiftName(name)) {
                 skipped++;
                 return false;
             }
@@ -125,9 +150,10 @@ public final class ChannelDao {
             }
             // Russian channels published in Latin get their native name BEFORE
             // categorization, so the Cyrillic federal aliases ("Домашний",
-            // "Пятый канал") are matched too. dedup_key was already computed
-            // from the Latin spelling, so identity stays stable. A tvg-id that
-            // names another country is never renamed ("NTV" from Albania).
+            // "Пятый канал") are matched too. dedup_key is computed from the
+            // same canonical name (see dedupKey), so a re-import finds this row
+            // instead of creating a Latin twin. A tvg-id that names another
+            // country is never renamed ("NTV" from Albania).
             name = RussianNames.apply(name, e.tvgId);
             String language = Categorizer.detectLanguage(name, e.group, sourceUrl);
             String category = Categorizer.categorize(name, e.group, language, Text.trim(e.tvgId));
@@ -174,6 +200,17 @@ public final class ChannelDao {
                     c.close();
                 }
             }
+            String urlKey = Urls.streamKey(e.url);
+            // A new channel whose URL is already a mirror of another row is an
+            // alias ("RBK-TV" next to "РБК"), not a channel. The UNIQUE
+            // url_key refuses its stream, which used to leave an empty row
+            // whose preferred stream pointed at the other channel - a second
+            // playlist entry for the same feed. The feed is already reachable
+            // under the name that owns it.
+            if (!existed && streamUrlTaken(db, urlKey)) {
+                skipped++;
+                return false;
+            }
             // A federal channel can never be demoted by a timeshift variant:
             // iptv-org publishes "Mir.ru@Kazakhstan" and "Carousel.ru@Plus4"
             // under the same tvg-id base, hence the same dedup row, so the
@@ -203,7 +240,12 @@ public final class ChannelDao {
                     channelId = insChannel.executeInsert();
                     created++;
                 } else {
-                    boolean changed = !name.equals(oldName) && oldName.isEmpty();
+                    // The same channel comes in several spellings; keep the
+                    // best one for the viewer instead of the first imported.
+                    boolean betterName = ChannelNames.score(name, e.tvgId)
+                            > ChannelNames.score(oldName, oldTvgId);
+                    boolean changed = (betterName || oldName.isEmpty())
+                            && !name.equals(oldName);
                     changed = changed || !tvgName.equals(oldTvgName)
                             || !logo.equals(oldLogo)
                             || !group.equals(oldGroup)
@@ -213,7 +255,7 @@ public final class ChannelDao {
                             || !tvgBase.equals(oldTvgBase);
                     if (changed) {
                         updChannel.clearBindings();
-                        updChannel.bindString(1, oldName.isEmpty() ? name : oldName);
+                        updChannel.bindString(1, betterName || oldName.isEmpty() ? name : oldName);
                         updChannel.bindString(2, tvgName.isEmpty() ? oldTvgName : tvgName);
                         updChannel.bindString(3, logo.isEmpty() ? oldLogo : logo);
                         updChannel.bindString(4, group.isEmpty() ? oldGroup : group);
@@ -236,7 +278,6 @@ public final class ChannelDao {
             }
 
             // stream
-            String urlKey = Urls.key(e.url);
             // A "(1080p)" / "[HD]" label in the playlist is a quality hint that
             // survives even when the stream is plain MPEG-TS and no HLS master
             // playlist can be parsed. A real measurement overrides it later.
@@ -251,6 +292,12 @@ public final class ChannelDao {
                     actStream.clearBindings();
                     actStream.bindLong(1, streamId);
                     actStream.execute();
+                    // A signed URL changes with every fetch; keep one row and
+                    // refresh its token instead of inserting a mirror each day.
+                    updStreamUrl.clearBindings();
+                    updStreamUrl.bindString(1, e.url);
+                    updStreamUrl.bindLong(2, streamId);
+                    updStreamUrl.execute();
                     if (guessHeight > 0) {
                         updStreamHeight.clearBindings();
                         updStreamHeight.bindLong(1, guessHeight);
@@ -546,7 +593,7 @@ public final class ChannelDao {
         }
         int repaired = 0;
         for (Long id : ids) {
-            Stream best = StreamDao.bestHd(db, id.longValue());
+            Stream best = StreamDao.bestLive(db, id.longValue());
             if (best == null) {
                 continue;
             }

@@ -134,39 +134,18 @@ public final class StreamDao {
     }
 
     /**
-     * Best verified stream with an HD preference: measured/guessed height first
-     * (1080 over 720 over SD), then the same tie-breaks the playlist uses -
-     * lowest measured latency, shortest failure streak, freshest success.
+     * Best verified live stream with an HD preference: measured/guessed height
+     * first (1080 over 720 over SD), then the same tie-breaks the playlist uses
+     * - lowest measured latency, shortest failure streak, freshest success.
      * Unmeasured latency (0) sorts last so it cannot win by looking instant.
      * Only streams that passed a check (status=1) count.
-     */
-    public static Stream bestHd(SQLiteDatabase db, long channelId) {
-        Cursor c = null;
-        try {
-            String sort = "height DESC,"
-                    + " CASE WHEN latency_ms>0 THEN 0 ELSE 1 END ASC,"
-                    + " latency_ms ASC, fail_streak ASC, last_ok DESC, id ASC";
-            c = db.query("streams", COLS, "channel_id=? AND active=1 AND status=1",
-                    new String[]{String.valueOf(channelId)}, null, null, sort, "1");
-            if (c.moveToFirst()) {
-                return map(c);
-            }
-        } catch (Exception ignored) {
-        } finally {
-            if (c != null) {
-                c.close();
-            }
-        }
-        return null;
-    }
-
-    /**
-     * Best verified stream that is not a time-shifted copy of the channel.
      *
      * <p>iptv-org publishes "Россия 1 +1" and "Россия К dubl2" under the same
      * tvg-id base as the live channel, so the shift sometimes wins the quality
      * ranking and the viewer gets another hour of the schedule under the main
-     * name. The playlist prefers a real live feed whenever one is verified.</p>
+     * name. Time-shifted copies are skipped here, which is why every caller -
+     * health promotion, duplicate merge, playlist repair - only ever selects a
+     * real live feed.</p>
      */
     public static Stream bestLive(SQLiteDatabase db, long channelId) {
         Cursor c = null;
@@ -193,7 +172,12 @@ public final class StreamDao {
 
     /** Inserts a stream if the URL is new; returns its id. */
     public static long upsert(SQLiteDatabase db, long channelId, long sourceId, String url) {
-        String key = Urls.key(url);
+        // A time-shifted copy is never a stream of the live channel: keep it
+        // out of the database entirely, whatever source it came from.
+        if (Urls.isTimeShift(url)) {
+            return -1;
+        }
+        String key = Urls.streamKey(url);
         if (Text.isBlank(key)) {
             return -1;
         }
@@ -204,11 +188,12 @@ public final class StreamDao {
                     new String[]{key}, null, null, null);
             if (c.moveToFirst()) {
                 existing = c.getLong(0);
-                if (c.getInt(1) == 0) {
-                    ContentValues v = new ContentValues();
-                    v.put("active", 1);
-                    db.update("streams", v, "id=?", new String[]{String.valueOf(existing)});
-                }
+                // The stable key stays, the signed token in the URL is
+                // refreshed, so a daily source fetch no longer adds a row.
+                ContentValues v = new ContentValues();
+                v.put("url", url);
+                v.put("active", 1);
+                db.update("streams", v, "id=?", new String[]{String.valueOf(existing)});
             }
         } catch (Exception ignored) {
         } finally {

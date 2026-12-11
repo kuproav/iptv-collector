@@ -96,6 +96,16 @@ public class M3uParserTest {
     }
 
     @Test
+    public void acceptsRutubePlaceholderFromBuiltinList() throws Exception {
+        Collect c = new Collect();
+        M3uParser.ParseResult r = new M3uParser().parse(new StringReader(
+                "#EXTM3U\n#EXTINF:-1 tvg-name=\"Матч ТВ\",Матч ТВ\n"
+                        + "rutube://11bbbec75a2ceb8cf446ad16813c6eec\n"), c);
+        assertEquals(1, r.entries);
+        assertEquals("rutube://11bbbec75a2ceb8cf446ad16813c6eec", c.entries.get(0).url);
+    }
+
+    @Test
     public void supportsExtGrp() throws Exception {
         Collect c = parse("#EXTM3U\n#EXTGRP:Мои каналы\n#EXTINF:-1,Ch\nhttp://h/a\n");
         assertEquals("Мои каналы", c.entries.get(0).group);

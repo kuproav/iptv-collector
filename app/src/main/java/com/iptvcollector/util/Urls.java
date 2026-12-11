@@ -52,6 +52,38 @@ public final class Urls {
         return s;
     }
 
+    /**
+     * Key used to store a stream as a mirror rather than a new row.
+     *
+     * <p>Rutube and VK put a fresh signed token into every playlist fetch:
+     * {@code .../index.m3u8?s=...&e=...} for Rutube and
+     * {@code .../hls/<id>.m3u8/sig/.../expires/...} for VK. Hashing the whole
+     * URL made the collector insert the same channel again on every refresh
+     * (1 460 Rutube rows for 51 real paths). The stable part is the path
+     * without the query for Rutube and the path up to ".m3u8" for VK; the
+     * caller updates the URL in place so the freshest token is kept.</p>
+     */
+    public static String streamKey(String url) {
+        String k = key(url);
+        if (Text.isBlank(k)) {
+            return "";
+        }
+        if (isRutube(k)) {
+            int q = k.indexOf('?');
+            return q >= 0 ? k.substring(0, q) : k;
+        }
+        if (isVk(k)) {
+            int q = k.indexOf('?');
+            String path = q >= 0 ? k.substring(0, q) : k;
+            int at = path.toLowerCase(java.util.Locale.ROOT).indexOf(".m3u8");
+            if (at >= 0) {
+                return path.substring(0, at + 5);
+            }
+            return path;
+        }
+        return k;
+    }
+
     public static boolean looksHls(String url, String contentType) {
         String u = url == null ? "" : url.toLowerCase(java.util.Locale.ROOT);
         if (u.contains(".m3u8")) {

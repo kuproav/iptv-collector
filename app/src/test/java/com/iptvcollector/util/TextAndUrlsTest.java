@@ -134,6 +134,18 @@ public class TextAndUrlsTest {
     }
 
     @Test
+    public void streamKeyIgnoresSignedTokens() {
+        assertEquals(
+                Urls.streamKey("https://bl.rutube.ru/livestream/abc/index.m3u8?s=one&e=111&scheme=https"),
+                Urls.streamKey("https://bl.rutube.ru/livestream/abc/index.m3u8?s=two&e=222&scheme=https"));
+        assertEquals(
+                Urls.streamKey("https://vkvsd69.okcdn.ru/hls/123.m3u8/sig/aaa/srcIp/1.1.1.1/expires/1/video.m3u8?p=1"),
+                Urls.streamKey("https://vkvsd69.okcdn.ru/hls/123.m3u8/sig/bbb/srcIp/2.2.2.2/expires/2/video.m3u8?p=2"));
+        assertEquals("https://cdn.ntv.ru/ntv0/index.m3u8",
+                Urls.streamKey("https://cdn.ntv.ru/ntv0/index.m3u8"));
+    }
+
+    @Test
     public void detectsTimeShiftStreams() {
         assertTrue(Urls.isTimeShift(
                 "https://stream.smotrim.ru/hls2/russia1_plus1/playlist_5.m3u8"));

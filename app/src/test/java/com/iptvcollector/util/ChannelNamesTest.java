@@ -25,6 +25,25 @@ public class ChannelNamesTest {
     }
 
     @Test
+    public void federalChannelsMergeAcrossSpellings() {
+        assertEquals(ChannelNames.identity("Россия К", ""),
+                ChannelNames.identity("Россия Культура HD", ""));
+        assertEquals(ChannelNames.identity("Матч ТВ", ""),
+                ChannelNames.identity("Match TV", "MatchTV.ru@HD"));
+        assertEquals("fed:0", ChannelNames.identity("Первый канал", "ChannelOne.ru@HD"));
+        assertEquals("fed:15", ChannelNames.identity("Звезда HD", ""));
+    }
+
+    @Test
+    public void shiftNamesAreRecognised() {
+        assertTrue(ChannelNames.isShiftName("Россия 1 (+1)"));
+        assertTrue(ChannelNames.isShiftName("Пятый канал (+4)"));
+        assertTrue(ChannelNames.isShiftName("Россия 1 +1"));
+        assertFalse(ChannelNames.isShiftName("Звезда Плюс"));
+        assertFalse(ChannelNames.isShiftName("Europa Plus TV"));
+    }
+
+    @Test
     public void timeShiftFeedsStaySeparate() {
         assertNotEquals(ChannelNames.identity("Россия К", ""),
                 ChannelNames.identity("Россия К (+2)", ""));

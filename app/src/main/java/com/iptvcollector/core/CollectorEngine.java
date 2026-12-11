@@ -23,8 +23,10 @@ import com.iptvcollector.net.Net;
 import com.iptvcollector.providers.VkCatalog;
 import com.iptvcollector.util.Categorizer;
 import com.iptvcollector.util.Categories;
+import com.iptvcollector.util.ChannelNames;
 import com.iptvcollector.util.AtomicFiles;
 import com.iptvcollector.util.Federal;
+import com.iptvcollector.util.GuideNames;
 import com.iptvcollector.util.Logos;
 import com.iptvcollector.util.Quality;
 import com.iptvcollector.util.RussianNames;
@@ -118,6 +120,10 @@ public final class CollectorEngine {
             migrateSourcesV3(db);
             migrateSourcesDrmV1(db);
             migrateTimeShiftV1(db);
+            int ts2 = migrateTimeShiftV2(db);
+            int streamKeys = migrateStreamKeysV1(db);
+            int identity = migrateIdentityV2(db);
+            int empties = purgeEmptyChannels(db);
             rerankInactive(db);
             int recategorized = migrateCategoriesV2(db);
             int fixed = migrateForeignNameCollisions(db);
@@ -133,7 +139,7 @@ public final class CollectorEngine {
             int logosFixed = fixBlockedLogos(db);
             Config.migrateEpgSources(context);
             if (recategorized + fixed + purged + cleaned + refreshed + fedFixed + hqRetry
-                    + logosFixed > 0) {
+                    + logosFixed + ts2 + streamKeys + identity + empties > 0) {
                 // the visible playlist must reflect the new categories even
                 // when no scheduled task is due in this cycle
                 Logx.progress("Создание плейлиста…");
@@ -437,6 +443,517 @@ public final class CollectorEngine {
     }
 
     /**
+     * Deactivates time-shifted copies and disables the channels that are only
+     * a shift: "Пятый канал (+4)", "Карусель (+7)" and the iptv-org feeds with
+     * a {@code @PlusN} id. The household asked for one live entry per channel;
+     * the main row keeps its live streams, the shifted mirrors go away.
+     *
+     * <p>Runs on every pass rather than once: a source can publish a new
+     * {@code plusN} URL after the first import (iptv-org did, 29 streams and
+     * 69 channels in one pass). The scan is two small queries, so keeping the
+     * database clean every time is cheaper than trusting a one-time key.</p>
+     */
+    private int migrateTimeShiftV2(SQLiteDatabase db) {
+        int changed = 0;
+        Cursor c = null;
+        try {
+            List<Long> streamIds = new ArrayList<Long>();
+            c = db.rawQuery("SELECT id,url FROM streams WHERE active=1", null);
+            while (c.moveToNext()) {
+                if (Urls.isTimeShift(c.getString(1))) {
+                    streamIds.add(Long.valueOf(c.getLong(0)));
+                }
+            }
+            closeQuietly(c);
+            c = null;
+            List<Long> channelIds = new ArrayList<Long>();
+            c = db.rawQuery("SELECT id,name FROM channels WHERE status<>3", null);
+            while (c.moveToNext()) {
+                if (ChannelNames.isShiftName(c.getString(1))) {
+                    channelIds.add(Long.valueOf(c.getLong(0)));
+                }
+            }
+            closeQuietly(c);
+            c = null;
+            db.beginTransaction();
+            try {
+                SQLiteStatement st = db.compileStatement(
+                        "UPDATE streams SET active=0 WHERE id=?");
+                for (Long id : streamIds) {
+                    st.clearBindings();
+                    st.bindLong(1, id.longValue());
+                    st.executeUpdateDelete();
+                    changed++;
+                }
+                st = db.compileStatement("UPDATE channels SET status=3 WHERE id=?");
+                for (Long id : channelIds) {
+                    st.clearBindings();
+                    st.bindLong(1, id.longValue());
+                    st.executeUpdateDelete();
+                    changed++;
+                }
+                db.setTransactionSuccessful();
+            } finally {
+                db.endTransaction();
+            }
+        } catch (Throwable t) {
+            changed = 0;
+            Logx.w("engine", "Отключение сдвигов времени не удалось: "
+                    + t.getClass().getSimpleName());
+        } finally {
+            closeQuietly(c);
+        }
+        if (changed > 0) {
+            Logx.i("engine", "Отключены сдвиги времени: " + changed + " записей");
+        }
+        return changed;
+    }
+
+    /** Signed-token rows of one Rutube/VK path collapsed into a single mirror. */
+    private int migrateStreamKeysV1(SQLiteDatabase db) {
+        if (!KvDao.get(db, "stream_keys_v1", "").isEmpty()) {
+            return 0;
+        }
+        List<StreamRow> rows = new ArrayList<StreamRow>();
+        Cursor c = null;
+        try {
+            c = db.rawQuery("SELECT id,channel_id,url,url_key,status FROM streams", null);
+            while (c.moveToNext()) {
+                StreamRow r = new StreamRow();
+                r.id = c.getLong(0);
+                r.channelId = c.getLong(1);
+                r.url = safe(c.getString(2));
+                r.key = safe(c.getString(3));
+                r.status = c.getInt(4);
+                rows.add(r);
+            }
+        } catch (Throwable t) {
+            Logx.w("engine", "Схлопывание токенов не удалось: "
+                    + t.getClass().getSimpleName());
+            return 0;
+        } finally {
+            closeQuietly(c);
+        }
+        Map<String, List<StreamRow>> groups = new HashMap<String, List<StreamRow>>();
+        for (StreamRow r : rows) {
+            String k = Urls.streamKey(r.url);
+            if (k.isEmpty()) {
+                continue;
+            }
+            List<StreamRow> g = groups.get(k);
+            if (g == null) {
+                g = new ArrayList<StreamRow>();
+                groups.put(k, g);
+            }
+            g.add(r);
+        }
+        int removed = 0;
+        int updated = 0;
+        boolean done = false;
+        db.beginTransaction();
+        try {
+            SQLiteStatement del = db.compileStatement("DELETE FROM streams WHERE id=?");
+            SQLiteStatement setKey = db.compileStatement(
+                    "UPDATE streams SET url_key=?,url=?,active=1 WHERE id=?");
+            SQLiteStatement repoint = db.compileStatement(
+                    "UPDATE channels SET preferred_stream_id=? WHERE preferred_stream_id=?");
+            for (Map.Entry<String, List<StreamRow>> e : groups.entrySet()) {
+                List<StreamRow> g = e.getValue();
+                if (g.size() == 1) {
+                    StreamRow r = g.get(0);
+                    if (!e.getKey().equals(r.key)) {
+                        setKey.clearBindings();
+                        setKey.bindString(1, e.getKey());
+                        setKey.bindString(2, r.url);
+                        setKey.bindLong(3, r.id);
+                        setKey.executeUpdateDelete();
+                        updated++;
+                    }
+                    continue;
+                }
+                boolean sameChannel = true;
+                for (StreamRow r : g) {
+                    if (r.channelId != g.get(0).channelId) {
+                        sameChannel = false;
+                        break;
+                    }
+                }
+                if (!sameChannel) {
+                    // The canonical key is global; two channels sharing one
+                    // URL is not a token duplicate and must not be merged.
+                    continue;
+                }
+                StreamRow keep = g.get(0);
+                for (StreamRow r : g) {
+                    if (r.status == 1 && keep.status != 1) {
+                        keep = r;
+                    } else if (r.status == keep.status && r.id > keep.id) {
+                        keep = r;
+                    }
+                }
+                for (StreamRow r : g) {
+                    if (r.id == keep.id) {
+                        continue;
+                    }
+                    repoint.clearBindings();
+                    repoint.bindLong(1, keep.id);
+                    repoint.bindLong(2, r.id);
+                    repoint.executeUpdateDelete();
+                    del.clearBindings();
+                    del.bindLong(1, r.id);
+                    del.executeUpdateDelete();
+                    removed++;
+                }
+                setKey.clearBindings();
+                setKey.bindString(1, e.getKey());
+                setKey.bindString(2, keep.url);
+                setKey.bindLong(3, keep.id);
+                setKey.executeUpdateDelete();
+                updated++;
+            }
+            db.setTransactionSuccessful();
+            done = true;
+        } catch (Throwable t) {
+            removed = 0;
+            updated = 0;
+            Logx.w("engine", "Схлопывание токенов отменено: "
+                    + t.getClass().getSimpleName());
+        } finally {
+            db.endTransaction();
+        }
+        if (done) {
+            KvDao.put(db, "stream_keys_v1", "1");
+        }
+        if (removed > 0 || updated > 0) {
+            Logx.i("engine", "Токены потоков схлопнуты: -" + removed
+                    + " строк, обновлено " + updated);
+        }
+        return removed + updated;
+    }
+
+    /**
+     * Merges the channel rows that are the same channel under different
+     * spellings. The row with the best name wins the visible title and the
+     * tvg-id; every stream follows to the survivor, the losers are deleted.
+     * The playlist already collapses such copies, this makes the base itself
+     * clean instead of carrying dozens of hidden duplicates.
+     */
+    private int migrateIdentityV2(SQLiteDatabase db) {
+        if (!KvDao.get(db, "identity_v3", "").isEmpty()) {
+            return 0;
+        }
+        List<IdentityRow> rows = new ArrayList<IdentityRow>();
+        Cursor c = null;
+        try {
+            c = db.rawQuery("SELECT id,dedup_key,name,tvg_id,tvg_id_base,tvg_name,logo,"
+                    + "category,status,slot,preferred_stream_id,last_ok,last_check,"
+                    + "language,is_foreign FROM channels", null);
+            while (c.moveToNext()) {
+                IdentityRow r = new IdentityRow();
+                r.id = c.getLong(0);
+                r.oldKey = safe(c.getString(1));
+                r.name = safe(c.getString(2));
+                r.tvgId = safe(c.getString(3));
+                r.tvgBase = safe(c.getString(4));
+                r.tvgName = safe(c.getString(5));
+                r.logo = safe(c.getString(6));
+                r.category = safe(c.getString(7));
+                r.status = c.getInt(8);
+                r.slot = c.getInt(9);
+                r.preferred = c.getLong(10);
+                r.lastOk = c.getLong(11);
+                r.lastCheck = c.getLong(12);
+                r.language = safe(c.getString(13));
+                r.isForeign = c.getInt(14);
+                rows.add(r);
+            }
+        } catch (Throwable t) {
+            Logx.w("engine", "Слияние каналов не удалось: "
+                    + t.getClass().getSimpleName());
+            return 0;
+        } finally {
+            closeQuietly(c);
+        }
+        Map<String, List<IdentityRow>> groups = new HashMap<String, List<IdentityRow>>();
+        for (IdentityRow r : rows) {
+            String key = ChannelNames.identity(r.name, r.tvgBase);
+            if (key.isEmpty()) {
+                continue;
+            }
+            List<IdentityRow> g = groups.get(key);
+            if (g == null) {
+                g = new ArrayList<IdentityRow>();
+                groups.put(key, g);
+            }
+            g.add(r);
+        }
+        int merged = 0;
+        int keyed = 0;
+        boolean done = false;
+        db.beginTransaction();
+        try {
+            SQLiteStatement del = db.compileStatement("DELETE FROM channels WHERE id=?");
+            SQLiteStatement move = db.compileStatement(
+                    "UPDATE streams SET channel_id=? WHERE channel_id=?");
+            SQLiteStatement dupe = db.compileStatement(
+                    "DELETE FROM streams WHERE channel_id=? AND url_key IN"
+                            + " (SELECT url_key FROM streams WHERE channel_id=?)");
+            SQLiteStatement setOne = db.compileStatement(
+                    "UPDATE channels SET dedup_key=? WHERE id=?");
+            SQLiteStatement upd = db.compileStatement("UPDATE channels SET dedup_key=?,"
+                    + "name=?,tvg_id=?,tvg_id_base=?,tvg_name=?,logo=?,category=?,status=?,"
+                    + "slot=?,preferred_stream_id=?,last_ok=?,last_check=?,language=?,"
+                    + "is_foreign=? WHERE id=?");
+            for (Map.Entry<String, List<IdentityRow>> e : groups.entrySet()) {
+                List<IdentityRow> g = e.getValue();
+                String key = "c:" + e.getKey();
+                if (g.size() == 1) {
+                    IdentityRow r = g.get(0);
+                    if (!key.equals(r.oldKey)) {
+                        setOne.clearBindings();
+                        setOne.bindString(1, key);
+                        setOne.bindLong(2, r.id);
+                        setOne.executeUpdateDelete();
+                        keyed++;
+                    }
+                    continue;
+                }
+                IdentityRow survivor = null;
+                for (IdentityRow r : g) {
+                    if (r.slot > 0 && (survivor == null || survivor.slot == 0
+                            || r.slot < survivor.slot)) {
+                        survivor = r;
+                    }
+                }
+                IdentityRow bestName = g.get(0);
+                for (IdentityRow r : g) {
+                    int score = ChannelNames.score(r.name, r.tvgBase);
+                    int best = ChannelNames.score(bestName.name, bestName.tvgBase);
+                    if (score > best || (score == best && betterNamed(r, bestName))) {
+                        bestName = r;
+                    }
+                }
+                if (survivor == null) {
+                    survivor = bestName;
+                }
+                String tvgBase = pickTvg(g, bestName);
+                String category = g.get(0).category;
+                String logo = "";
+                boolean ok = false;
+                boolean ru = false;
+                boolean foreign = true;
+                long lastOk = 0;
+                long lastCheck = 0;
+                int slot = survivor.slot > 0 ? survivor.slot : Integer.MAX_VALUE;
+                for (IdentityRow r : g) {
+                    category = ChannelNames.preferredCategory(category, r.category);
+                    if (logo.isEmpty() && !r.logo.isEmpty()) {
+                        logo = r.logo;
+                    }
+                    if (r.status == 1) {
+                        ok = true;
+                    }
+                    if ("ru".equals(r.language)) {
+                        ru = true;
+                    }
+                    if (r.isForeign == 0) {
+                        foreign = false;
+                    }
+                    if (r.lastOk > lastOk) {
+                        lastOk = r.lastOk;
+                    }
+                    if (r.lastCheck > lastCheck) {
+                        lastCheck = r.lastCheck;
+                    }
+                    if (r.slot > 0 && r.slot < slot) {
+                        slot = r.slot;
+                    }
+                }
+                if (!bestName.logo.isEmpty()) {
+                    logo = bestName.logo;
+                }
+                if (slot == Integer.MAX_VALUE) {
+                    slot = 0;
+                }
+                for (IdentityRow r : g) {
+                    if (r.id == survivor.id) {
+                        continue;
+                    }
+                    // The survivor may already hold the same URL: a UNIQUE
+                    // url_key would abort the move and roll the merge back.
+                    dupe.clearBindings();
+                    dupe.bindLong(1, r.id);
+                    dupe.bindLong(2, survivor.id);
+                    dupe.executeUpdateDelete();
+                    move.clearBindings();
+                    move.bindLong(1, survivor.id);
+                    move.bindLong(2, r.id);
+                    move.executeUpdateDelete();
+                }
+                for (IdentityRow r : g) {
+                    if (r.id == survivor.id) {
+                        continue;
+                    }
+                    del.clearBindings();
+                    del.bindLong(1, r.id);
+                    del.executeUpdateDelete();
+                }
+                String shown = ChannelNames.display(bestName.name, tvgBase);
+                if (shown.isEmpty()) {
+                    shown = bestName.name;
+                }
+                long preferred = survivor.preferred;
+                if (!streamOk(db, preferred)) {
+                    Stream best = StreamDao.bestLive(db, survivor.id);
+                    preferred = best == null ? 0 : best.id;
+                }
+                upd.clearBindings();
+                upd.bindString(1, key);
+                upd.bindString(2, shown);
+                upd.bindString(3, tvgBase);
+                upd.bindString(4, tvgBase);
+                upd.bindString(5, GuideNames.forMatch(shown));
+                upd.bindString(6, logo);
+                upd.bindString(7, category);
+                upd.bindLong(8, ok ? 1 : 2);
+                upd.bindLong(9, slot);
+                upd.bindLong(10, preferred);
+                upd.bindLong(11, lastOk);
+                upd.bindLong(12, lastCheck);
+                upd.bindString(13, ru ? "ru" : survivor.language);
+                upd.bindLong(14, foreign ? 1 : 0);
+                upd.bindLong(15, survivor.id);
+                upd.executeUpdateDelete();
+                merged += g.size() - 1;
+            }
+            db.setTransactionSuccessful();
+            done = true;
+        } catch (Throwable t) {
+            merged = 0;
+            keyed = 0;
+            Logx.w("engine", "Слияние каналов отменено: "
+                    + t.getClass().getSimpleName());
+        } finally {
+            db.endTransaction();
+        }
+        if (done) {
+            KvDao.put(db, "identity_v3", "1");
+        }
+        if (merged > 0 || keyed > 0) {
+            Logx.i("engine", "Каналы слиты: -" + merged + " дублей, ключей обновлено "
+                    + keyed);
+        }
+        return merged + keyed;
+    }
+
+    private static boolean betterNamed(IdentityRow a, IdentityRow b) {
+        if ((a.status == 1) != (b.status == 1)) {
+            return a.status == 1;
+        }
+        return a.id < b.id;
+    }
+
+    private static String pickTvg(List<IdentityRow> group, IdentityRow preferred) {
+        String own = Text.tvgIdBase(preferred.tvgId);
+        boolean ownUsable = Text.isUsableTvgId(own);
+        if (ownUsable && own.indexOf('.') >= 0) {
+            return own;
+        }
+        for (IdentityRow r : group) {
+            String base = Text.tvgIdBase(r.tvgId);
+            if (Text.isUsableTvgId(base) && base.indexOf('.') >= 0) {
+                return base;
+            }
+        }
+        if (ownUsable) {
+            return own;
+        }
+        for (IdentityRow r : group) {
+            String base = Text.tvgIdBase(r.tvgId);
+            if (Text.isUsableTvgId(base)) {
+                return base;
+            }
+        }
+        return "";
+    }
+
+    /**
+     * Removes channels that have no stream at all: an import created the row
+     * but its URL already belonged to another channel, so the row can never be
+     * played or checked. Pinned channels are kept.
+     */
+    private int purgeEmptyChannels(SQLiteDatabase db) {
+        int removed = 0;
+        try {
+            SQLiteStatement st = db.compileStatement("DELETE FROM channels WHERE pinned=0"
+                    + " AND NOT EXISTS(SELECT 1 FROM streams s WHERE s.channel_id=channels.id)");
+            removed = st.executeUpdateDelete();
+        } catch (Throwable t) {
+            Logx.w("engine", "Удаление пустых каналов не удалось: "
+                    + t.getClass().getSimpleName());
+        }
+        if (removed > 0) {
+            Logx.i("engine", "Удалены пустые каналы: " + removed);
+        }
+        return removed;
+    }
+
+    private static boolean streamOk(SQLiteDatabase db, long id) {
+        if (id <= 0) {
+            return false;
+        }
+        Cursor c = null;
+        try {
+            c = db.rawQuery("SELECT url FROM streams WHERE id=? AND active=1 AND status=1",
+                    new String[]{String.valueOf(id)});
+            return c.moveToFirst() && !Urls.isTimeShift(c.getString(0));
+        } catch (Throwable ignored) {
+            return false;
+        } finally {
+            closeQuietly(c);
+        }
+    }
+
+    private static void closeQuietly(Cursor c) {
+        if (c != null) {
+            try {
+                c.close();
+            } catch (Throwable ignored) {
+            }
+        }
+    }
+
+    private static String safe(String s) {
+        return s == null ? "" : s;
+    }
+
+    private static final class IdentityRow {
+        long id;
+        String oldKey;
+        String name;
+        String tvgId;
+        String tvgBase;
+        String tvgName;
+        String logo;
+        String category;
+        String language;
+        int status;
+        int slot;
+        int isForeign;
+        long preferred;
+        long lastOk;
+        long lastCheck;
+    }
+
+    private static final class StreamRow {
+        long id;
+        long channelId;
+        String url;
+        String key;
+        int status;
+    }
+
+    /**
      * Channels whose preferred stream was switched off (time-shift cleanup, a
      * removed mirror) keep pointing at it until their next check. This pass
      * promotes the best still-active verified mirror right away.
@@ -463,7 +980,7 @@ public final class CollectorEngine {
         long now = System.currentTimeMillis();
         int changed = 0;
         for (Long id : ids) {
-            Stream best = StreamDao.bestHd(db, id);
+            Stream best = StreamDao.bestLive(db, id);
             if (best != null) {
                 ChannelDao.promoteStream(db, id, best.id, now);
                 changed++;
@@ -475,122 +992,61 @@ public final class CollectorEngine {
     }
 
     /**
-     * drm-play publishes some channels as rtb.drmplay.tv placeholder ids. The
-     * official app resolves them through the Rutube live API; the collector
-     * does the same and adds the resolved URL as a second mirror, so the health
-     * check can pick it when it is better than the public stream.
+     * Resolves provider placeholders in place: {@code rtb.drmplay.*} and
+     * {@code rutube://<id>} become the live Rutube HLS URL. The entry keeps its
+     * name/group, so the mirror joins the same channel through the identity
+     * key instead of creating a second row.
      */
     private void resolveDrmEntries(List<M3uEntry> entries) {
-        List<M3uEntry> extra = new ArrayList<M3uEntry>();
         int tried = 0;
+        int resolvedCount = 0;
         for (M3uEntry e : entries) {
-            if (tried >= 80) {
+            if (tried >= 120) {
                 break;
             }
             String u = e.url;
-            if (u == null || (!u.contains("rtb.drmplay.tv/") && !u.contains("rtb.drmplay.top/"))) {
+            if (u == null) {
                 continue;
             }
-            tried++;
-            String resolved = resolveRtb(u);
+            String resolved = null;
+            if (u.startsWith("rutube://")) {
+                tried++;
+                resolved = resolveRutubeId(u.substring("rutube://".length()));
+            } else if (u.contains("rtb.drmplay.tv/") || u.contains("rtb.drmplay.top/")) {
+                tried++;
+                resolved = resolveRtb(u);
+            } else {
+                continue;
+            }
             if (resolved == null || resolved.isEmpty() || resolved.equals(u)) {
                 continue;
             }
-            M3uEntry n = new M3uEntry();
-            n.name = e.name;
-            n.tvgId = e.tvgId;
-            n.tvgName = e.tvgName;
-            n.logo = e.logo;
-            n.group = e.group;
-            // The provider omits tvg-id; map the federal names so the resolved
-            // 720p mirror joins the same channel the public lists already have.
-            String mapped = federalTvgId(e.displayName());
-            if (mapped != null) {
-                n.tvgId = mapped;
-            }
-            n.url = resolved;
-            extra.add(n);
+            e.url = resolved;
+            resolvedCount++;
         }
-        if (!extra.isEmpty()) {
-            entries.addAll(extra);
-            Logx.i("sources", "DRM Play: развёрнуто ссылок rtb через Rutube: " + extra.size());
+        if (resolvedCount > 0) {
+            Logx.i("sources", "Rutube: развёрнуто ссылок: " + resolvedCount);
         }
-    }
-
-    private String federalTvgId(String name) {
-        if (name == null) {
-            return null;
-        }
-        String n = name.trim();
-        if (n.equals("Первый канал")) {
-            return "ChannelOne.ru";
-        }
-        if (n.equals("Россия 1")) {
-            return "Russia1.ru";
-        }
-        if (n.equals("Россия 24")) {
-            return "Russia24.ru";
-        }
-        if (n.equals("Россия К") || n.equals("Россия Культура")) {
-            return "RussiaK.ru";
-        }
-        if (n.equals("НТВ")) {
-            return "NTV.ru";
-        }
-        if (n.equals("СТС")) {
-            return "STS.ru";
-        }
-        if (n.equals("ТНТ")) {
-            return "TNT.ru";
-        }
-        if (n.equals("ТВ-3")) {
-            return "TV3.ru";
-        }
-        if (n.equals("Пятница!") || n.equals("Пятница")) {
-            return "Friday.ru";
-        }
-        if (n.equals("Домашний")) {
-            return "Domashniy.ru";
-        }
-        if (n.equals("Карусель")) {
-            return "Carousel.ru";
-        }
-        if (n.equals("Пятый канал")) {
-            return "5TV.ru";
-        }
-        if (n.equals("ОТР")) {
-            return "OTR.ru";
-        }
-        if (n.equals("ТВ Центр")) {
-            return "TVC.ru";
-        }
-        if (n.equals("Рен ТВ") || n.equals("РЕН ТВ")) {
-            return "REN.ru";
-        }
-        if (n.equals("Мир")) {
-            return "Mir.ru";
-        }
-        if (n.equals("2x2")) {
-            return "2x2.ru";
-        }
-        if (n.equals("Матч ТВ")) {
-            return "MatchTV.ru";
-        }
-        return null;
     }
 
     private String resolveRtb(String url) {
-        try {
-            String id = null;
-            int at = url.indexOf("rtb.drmplay.tv/");
-            if (at >= 0) {
-                id = url.substring(at + "rtb.drmplay.tv/".length());
-            } else {
-                at = url.indexOf("rtb.drmplay.top/");
-                if (at >= 0) {
-                    id = url.substring(at + "rtb.drmplay.top/".length());
-                }
+        int at = url.indexOf("rtb.drmplay.tv/");
+        String id;
+        if (at >= 0) {
+            id = url.substring(at + "rtb.drmplay.tv/".length());
+        } else {
+            at = url.indexOf("rtb.drmplay.top/");
+            if (at < 0) {
+                return null;
             }
+            id = url.substring(at + "rtb.drmplay.top/".length());
+        }
+        return resolveRutubeId(id);
+    }
+
+    /** Rutube live HLS by video id; used by rtb placeholders and builtin.m3u. */
+    private String resolveRutubeId(String id) {
+        try {
             if (id == null) {
                 return null;
             }
@@ -804,17 +1260,31 @@ public final class CollectorEngine {
      */
     private int migrateBuiltinAssets(SQLiteDatabase db) {
         String version = StatusJson.versionName(context);
-        if (version.isEmpty() || version.equals(KvDao.get(db, "builtin_assets_v", ""))) {
+        // Include the install timestamp: a locally rebuilt APK often keeps the
+        // same versionName, and a stale key used to keep the old builtin list
+        // (without the new mirrors) forever.
+        String stamp = version + ":" + installTime();
+        if (version.isEmpty() || stamp.equals(KvDao.get(db, "builtin_assets_v", ""))) {
             return 0;
         }
         Source source = SourceDao.byUrl(db, "builtin://extra");
         int added = source == null ? 0 : fetchBuiltin(db, source);
-        KvDao.put(db, "builtin_assets_v", version);
+        KvDao.put(db, "builtin_assets_v", stamp);
         if (added > 0) {
             Logx.i("engine", "Встроенные ссылки обновлены (" + version + "): "
                     + added + " новых, проверяются сейчас");
         }
         return added;
+    }
+
+    /** Package install/update time, used to refresh builtin assets per build. */
+    private String installTime() {
+        try {
+            return String.valueOf(context.getPackageManager()
+                    .getPackageInfo(context.getPackageName(), 0).lastUpdateTime);
+        } catch (Throwable t) {
+            return "0";
+        }
     }
 
     /**
@@ -1425,11 +1895,12 @@ public final class CollectorEngine {
             parser.parse(in, new M3uParser.Listener() {
                 @Override
                 public void onEntry(M3uEntry e) {
-                    if (Urls.isHttp(e.url)) {
+                    if (Urls.isHttp(e.url) || (e.url != null && e.url.startsWith("rutube://"))) {
                         entries.add(e);
                     }
                 }
             });
+            resolveDrmEntries(entries);
             long now = System.currentTimeMillis();
             if (entries.isEmpty()) {
                 SourceDao.afterFetch(db, source.id, "", "", now, false, "empty-playlist",
@@ -2104,7 +2575,7 @@ public final class CollectorEngine {
             }
             StreamDao.recordOk(db, job.stream.id, res.latencyMs, res.contentType, res.hls,
                     res.height, now);
-            Stream best = StreamDao.bestHd(db, job.channel.id);
+            Stream best = StreamDao.bestLive(db, job.channel.id);
             if (best == null) {
                 continue;
             }
@@ -2163,7 +2634,7 @@ public final class CollectorEngine {
             ChannelDao.afterCheck(db, job.channel.id, now, true, job.stream.id, 0,
                     ChannelDao.STATUS_OK);
             // HD preference: among verified streams keep the 1080p/720p/HD one
-            Stream hd = StreamDao.bestHd(db, job.channel.id);
+            Stream hd = StreamDao.bestLive(db, job.channel.id);
             if (hd != null && hd.id != job.stream.id) {
                 ChannelDao.promoteStream(db, job.channel.id, hd.id, now);
                 String label = com.iptvcollector.util.Quality.label(hd.height);
@@ -2195,7 +2666,7 @@ public final class CollectorEngine {
         // (preferred stream must be verified) would hide the channel until the
         // next full pass, which is exactly how the federal block disappeared.
         if (okCount > 0) {
-            Stream mirror = StreamDao.bestHd(db, job.channel.id);
+            Stream mirror = StreamDao.bestLive(db, job.channel.id);
             if (mirror != null && mirror.id != job.stream.id) {
                 ChannelDao.promoteStream(db, job.channel.id, mirror.id, now);
                 Logx.i("check", "Основной поток не открылся — выбран проверенный: «"

@@ -128,7 +128,12 @@ public final class M3uParser {
             }
             entry.url = line;
             pendingMeta = null;
-            if (!Urls.isHttp(entry.url) || Text.isBlank(entry.displayName())) {
+            // rutube://<id> is the built-in list's placeholder for a live
+            // Rutube stream: the collector resolves it to a fresh HLS URL
+            // before the entry is stored, so no expiring token ships in the APK.
+            boolean playable = Urls.isHttp(entry.url)
+                    || entry.url.startsWith("rutube://");
+            if (!playable || Text.isBlank(entry.displayName())) {
                 r.skipped++;
                 continue;
             }

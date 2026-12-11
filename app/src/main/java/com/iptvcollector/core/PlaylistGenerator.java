@@ -296,7 +296,8 @@ public final class PlaylistGenerator {
     }
 
     /**
-     * Replaces a time-shifted preferred stream with a verified live one.
+     * Replaces a time-shifted preferred stream with a verified live one, and
+     * hides the channel when no live feed is verified at all.
      *
      * <p>"Россия 1" in the playlist used to play {@code russia1_plus1} and
      * "Россия К" {@code russia_k_dubl2}, which shifts the whole schedule by
@@ -309,6 +310,12 @@ public final class PlaylistGenerator {
             }
             Stream live = StreamDao.bestLive(db, ch.id);
             if (live == null) {
+                // No live feed passed a check: an hour-old schedule under the
+                // live name is worse than a channel missing for one pass.
+                Logx.i("playlist", "Сдвиг времени скрыт без live-потока: "
+                        + Text.oneLine(ch.name, 40));
+                ch.streamUrl = "";
+                ch.streamId = 0;
                 continue;
             }
             ch.streamId = live.id;
