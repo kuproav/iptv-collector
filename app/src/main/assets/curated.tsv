@@ -1,0 +1,184 @@
+# Редакционный каталог IPTV Collector.
+#
+# В плейлист попадают только каналы из этого файла. Остальное остаётся в
+# базе (история, кандидаты), но в эфир не выходит. Формат, поля через TAB:
+#
+#   категория<TAB>каноническое имя<TAB>алиасы через |<TAB>порядок в полке
+#
+# Идентичность считается по имени без тегов качества и страны, поэтому
+# "History (United States)" и "History" — один канал. Алиасы нужны там, где
+# официальное имя в источнике отличается от канонического. Каналы, которых
+# сейчас нет в живых источниках, можно держать в списке: они появятся сами,
+# когда найдётся рабочий поток.
+
+# ---------------------------------------------------------------- федеральные
+ru_federal	Первый канал		1
+ru_federal	Россия 1		2
+ru_federal	Матч ТВ		3
+ru_federal	НТВ		4
+ru_federal	Пятый канал		5
+ru_federal	Россия К	Россия Культура	6
+ru_federal	Россия 24		7
+ru_federal	Карусель		8
+ru_federal	ОТР	Общественное телевидение России	9
+ru_federal	ТВ Центр	ТВЦ	10
+ru_federal	Рен ТВ	РЕН ТВ	11
+ru_federal	СТС		12
+ru_federal	Домашний		13
+ru_federal	ТВ-3	ТВ3	14
+ru_federal	Пятница!		15
+ru_federal	Звезда		16
+ru_federal	Мир		17
+ru_federal	ТНТ		18
+ru_federal	2x2		19
+ru_federal	Муз-ТВ	МУЗ-ТВ	20
+
+# ---------------------------------------------------------------- кино
+movies	Смотрим 100% Классика		1
+movies	Смотрим 100% Любовь		2
+movies	Смотрим 100% Мужское		3
+movies	Смотрим 100% Горького		4
+movies	Смотрим 100% Праздник		5
+movies	Смотрим: Честный Детектив		6
+movies	Кино и Жизнь	КИНО и ЖИЗНЬ	7
+movies	НТВ Сериалы	НТВ Сериалы Следствие вели...	8
+movies	Вне поля зрения		9
+movies	СТС Love		10
+movies	НТВ Следствие вели		11
+movies	Кинопремьера		12
+movies	Кинохит		13
+movies	Кинокомедия		14
+movies	Киносемья		15
+movies	TV1000		16
+movies	TV1000 Русское кино		17
+movies	Amedia Premium		18
+movies	Наше новое кино		19
+movies	Русский роман		20
+movies	Индийское кино		21
+
+# ---------------------------------------------------------------- музыка
+music	RU.TV	РУ.ТВ	1
+music	ММТВ		2
+music	VIVA Russia		3
+music	Европа Плюс		4
+music	Европа Плюс ТВ		5
+music	Шансон-ТВ		6
+music	FON Music	FON MUSIC	7
+music	Record Dance Radio		8
+music	Авторадио		9
+music	Новое Радио		10
+music	Русское Радио		11
+music	ХИТ FM		12
+music	FON TV		13
+music	ТНТ Music		14
+music	Bridge		15
+
+# ---------------------------------------------------------------- детские
+kids	Смотрим 100% Детское		1
+kids	Cartoon Classics	Cartoon Classics (Russia)	2
+kids	Радость моя		3
+kids	Мульт		4
+kids	СТС Kids		5
+kids	О!		6
+kids	Da Vinci		7
+kids	Gulli		8
+kids	Nickelodeon		9
+kids	Cartoon Network		10
+
+# ---------------------------------------------------------------- спорт
+sports	Матч Премьер		1
+sports	Матч! Планета	МАТЧ! Планета	2
+sports	Матч! Страна		3
+sports	Матч! Арена		4
+sports	Матч! Игра		5
+sports	Матч! Футбол 1		6
+sports	Матч! Футбол 2		7
+sports	Матч! Боец		8
+sports	Eurosport 1	Eurosport 1 Russia	9
+sports	Eurosport 2	Eurosport 2 Russia	10
+sports	NBA TV		11
+sports	NFL Network		12
+sports	NHL		13
+sports	NHL Network		14
+sports	MMA-TV	MMA-TV.com (1080p)	15
+sports	FightBox		16
+sports	Sky Sports Mix	SKY SPORTS MIX	17
+sports	ATP Tennis		18
+sports	Red Bull TV		19
+
+# ---------------------------------------------------------------- новости
+ru_news	РБК		1
+ru_news	Москва 24		2
+ru_news	360 Новости		3
+ru_news	Мир 24		4
+ru_news	Известия		5
+ru_news	ТАСС		6
+ru_news	Красная Линия	Red Line	7
+ru_news	Дон 24	ДОН 24	8
+ru_news	Euronews		9
+ru_news	BBC News		10
+ru_news	CNN		11
+
+# ---------------------------------------------------------------- развлечения
+entertainment	Ю		1
+entertainment	Суббота!		2
+entertainment	ТНТ4	ТНТ 4	3
+entertainment	Че		4
+entertainment	ВСЕЛЕННАЯ DC		5
+entertainment	ВСЕЛЕННАЯ MARVEL		6
+entertainment	ВСЕЛЕННАЯ ВЛАСТЕЛИНА КОЛЕЦ		7
+entertainment	ВСЕЛЕННАЯ ЗВЕЗДНЫХ ВОЙН		8
+entertainment	Luxury		9
+entertainment	FashionTV	FashionTV (Russia) (1080p)	10
+entertainment	СОЛНЦЕ	Солнце	11
+entertainment	Дума ТВ		12
+entertainment	Вместе-РФ		13
+entertainment	360°		14
+entertainment	ПРО БИЗНЕС	Pro Business	15
+entertainment	Большая Азия		16
+entertainment	Ника-ТВ		17
+entertainment	Министерство Идей		18
+entertainment	Продвижение		19
+entertainment	Соловьёв Live		20
+
+# ---------------------------------------------------------------- познавательное
+edu_doc	National Geographic		1
+edu_doc	National Geographic Wild	National Geographic Wild (Romania)	2
+edu_doc	Discovery		3
+edu_doc	Animal Planet		4
+edu_doc	History	History (United States)|History Asia	5
+edu_doc	Viasat History	Viasat History (Czech Republic)	6
+edu_doc	RTD	RT Documentary Russian	7
+edu_doc	Знание.ТВ		8
+edu_doc	Nano		9
+edu_doc	Love Nature		10
+edu_doc	Terra Mater WILD		11
+edu_doc	WildEarth		12
+edu_doc	INWILD		13
+edu_doc	Curiosity NOW	Curiosity NOW EN	14
+edu_doc	Documentary+		15
+edu_doc	Autentic History		16
+edu_doc	True History		17
+edu_doc	History Hit		18
+edu_doc	Investigation Discovery	Investigation Discovery (United States)	19
+edu_doc	Смотрим 100% Факты		20
+
+# ---------------------------------------------------------------- путешествия
+travel	Travel Channel		1
+travel	Travelxp	Travelxp Russia (1080p)	2
+travel	Autentic Travel		3
+travel	INTRAVEL		4
+travel	Love The Planet		5
+travel	Adventure Earth		6
+travel	NatureTime		7
+travel	DroneTV		8
+travel	Моя планета		9
+travel	РТГ		10
+
+# ---------------------------------------------------------------- Краснодар и край
+ru_kuban	Краснодар	Краснодар HD	1
+ru_kuban	Кубань 24		2
+ru_kuban	Сочи 24		3
+ru_kuban	Прибой ТВ		4
+ru_kuban	Прибой ТВ Спорт		5
+ru_kuban	Sochi Live		6

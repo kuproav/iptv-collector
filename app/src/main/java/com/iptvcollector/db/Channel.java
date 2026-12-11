@@ -24,6 +24,8 @@ public final class Channel {
     public long sourceId;
     /** Stable playlist position, 1-based; 0 = not placed yet. */
     public int slot;
+    /** Order inside its category from the curated catalogue; 0 = unranked. */
+    public int priority;
     /** Foreign channel placed into a domestic category (sport/docu), sorted last. */
     public int isForeign;
 

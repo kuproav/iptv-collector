@@ -44,9 +44,18 @@ public final class Categorizer {
             "dltv", "ebs", "al ", "al-"
     };
 
-    /** Travel content; foreign travel channels join the docu category. */
+    /** Travel content; a separate shelf since 0.7.0. */
     private static final String[] TRAVEL = {
             "travel", "путешеств", "tourism", "туризм", "voyage", "круиз", "cruise"
+    };
+
+    /**
+     * Krasnodar Krai: the only regional block the household watches. Checked
+     * before sport/news, so "Прибой ТВ Спорт" and "Сочи 24" land here.
+     */
+    private static final String[] KUBAN = {
+            "краснодар", "кубань", "сочи", "новороссийск", "анапа", "геленджик",
+            "армавир", "туапсе", "майкоп", "адыге", "каскад", "прибой"
     };
 
     private static final String[] REGIONAL = {
@@ -139,20 +148,24 @@ public final class Categorizer {
         if (Text.containsAny(both, RELIGION)) {
             return Categories.RELIGION;
         }
+        boolean foreign = isForeign(name, group, language, tvgId);
+        if (!foreign && Text.containsAny(both, KUBAN)) {
+            return Categories.RU_KUBAN;
+        }
         // Latin-named channels are foreign even when the source playlist is
         // the "Russian language" feed (BBC, CNN, Al Jazeera…), unless the
         // playlist marks them as Russian: iptv-org does that via a ".ru"
         // tvg-id domain, names like "NTV (Russia)", or the federal aliases.
-        if (isForeign(name, group, language, tvgId)) {
+        if (foreign) {
             // Foreign sport, nature and travel channels are still useful and
             // join their own category (placed after the Russian ones).
             if (Text.containsAny(both, SPORTS)) {
                 return Categories.SPORTS;
             }
-            if (Text.containsAny(both, EDU_DOC)) {
-                return Categories.EDU_DOC;
-            }
             if (Text.containsAny(both, TRAVEL)) {
+                return Categories.TRAVEL;
+            }
+            if (Text.containsAny(both, EDU_DOC)) {
                 return Categories.EDU_DOC;
             }
             return Categories.INTERNATIONAL;

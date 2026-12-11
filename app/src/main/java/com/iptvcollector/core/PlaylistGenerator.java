@@ -14,6 +14,7 @@ import com.iptvcollector.playlist.PlaylistBuilder;
 import com.iptvcollector.util.AtomicFiles;
 import com.iptvcollector.util.Categories;
 import com.iptvcollector.util.ChannelNames;
+import com.iptvcollector.util.CuratedCatalogue;
 import com.iptvcollector.util.Federal;
 import com.iptvcollector.util.GuideNames;
 import com.iptvcollector.util.Logos;
@@ -67,6 +68,25 @@ public final class PlaylistGenerator {
             }
             return out;
         }
+        // The editorial catalogue decides what the household actually sees.
+        // Public lists bring thousands of feeds, and keyword categories cannot
+        // tell a Krasnodar channel from an Indian one. Everything outside the
+        // registry stays in the database but never reaches the player.
+        CuratedCatalogue catalogue = CuratedCatalogue.load(context);
+        if (catalogue.active()) {
+            int before = rows.size();
+            rows = catalogue.apply(rows);
+            Logx.i("playlist", "Курируемый каталог: " + rows.size() + " из " + before
+                    + " доступных (в списке " + catalogue.size() + ")");
+            if (rows.isEmpty()) {
+                out.reason = "curated-empty";
+                File existing = PlaylistFiles.playlist(context);
+                if (existing.exists() && existing.length() > 0) {
+                    Logx.w("playlist", "Каталог не дал каналов — оставлен прежний плейлист");
+                }
+                return out;
+            }
+        }
         // One channel can arrive from several lists under different spellings
         // ("Дон 24" / "ДОН 24 HD", "Смотрим 100% Классика" / "Smotrim 100%
         // Klassika (1080p)"). Merge those copies before ordering, so the
@@ -91,8 +111,10 @@ public final class PlaylistGenerator {
             if (isQuality) {
                 quality++;
             }
-            ordering.add(new PlaylistOrdering.Row(ch.id, ch.name, ch.category, ch.slot,
-                    ch.isForeign != 0, isQuality));
+            PlaylistOrdering.Row orderingRow = new PlaylistOrdering.Row(ch.id, ch.name,
+                    ch.category, ch.slot, ch.isForeign != 0, isQuality);
+            orderingRow.priority = ch.priority;
+            ordering.add(orderingRow);
         }
         List<PlaylistOrdering.Row> ordered = PlaylistOrdering.order(ordering);
         int moved = 0;
@@ -111,7 +133,7 @@ public final class PlaylistGenerator {
             Logx.i("playlist", "Слоты обновлены: " + moved + " перестановок");
         }
         if (quality > 0) {
-            Logx.i("playlist", "Качественных потоков (Rutube/VK) в начале списка: " + quality);
+            Logx.i("playlist", "Качественных потоков (Rutube/VK): " + quality);
         }
         List<PlaylistBuilder.Item> items = new ArrayList<PlaylistBuilder.Item>(ordered.size());
         for (PlaylistOrdering.Row r : ordered) {

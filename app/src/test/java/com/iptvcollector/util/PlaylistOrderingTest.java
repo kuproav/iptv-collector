@@ -78,16 +78,16 @@ public class PlaylistOrderingTest {
     }
 
     @Test
-    public void localChannelsStayAtTheVeryEndEvenWhenQuality() {
+    public void qualityStreamsDoNotBreakTheShelves() {
         List<PlaylistOrdering.Row> input = new ArrayList<PlaylistOrdering.Row>();
         input.add(new PlaylistOrdering.Row(1, "Астрахань 24", "ru_regional", 0, false, true));
         input.add(row(2, "Кино", "movies", 0));
         input.add(row(3, "Спорт", "sports", 0));
         input.add(new PlaylistOrdering.Row(4, "Москва 24", "ru_news", 0, false, true));
         List<PlaylistOrdering.Row> out = PlaylistOrdering.order(input);
-        assertEquals("Москва 24", out.get(0).name);  // quality lift for news
-        assertEquals("Кино", out.get(1).name);
-        assertEquals("Спорт", out.get(2).name);
+        assertEquals("Кино", out.get(0).name);        // shelves stay solid
+        assertEquals("Спорт", out.get(1).name);
+        assertEquals("Москва 24", out.get(2).name);
         assertEquals("Астрахань 24", out.get(3).name); // local is last anyway
     }
 
@@ -151,7 +151,7 @@ public class PlaylistOrderingTest {
     }
 
     @Test
-    public void rutubeStreamsTakeTheFirstFreeSlotsAfterTheFederal() {
+    public void rutubeMirrorsStayInsideTheirShelf() {
         List<PlaylistOrdering.Row> input = new ArrayList<PlaylistOrdering.Row>();
         input.add(row(1, "Новости", "ru_news", 5));
         input.add(new PlaylistOrdering.Row(2, "Кино", "movies", 6, false, true));
@@ -159,9 +159,37 @@ public class PlaylistOrderingTest {
         input.add(row(4, "Первый канал", "ru_federal", 0));
         List<PlaylistOrdering.Row> out = PlaylistOrdering.order(input);
         assertEquals("Первый канал", out.get(0).name);
-        assertEquals("Кино", out.get(1).name);      // Rutube mirror promoted
-        assertEquals("Спорт", out.get(2).name);     // sport (rank 4) before news
+        assertEquals("Кино", out.get(1).name);      // its own shelf, not lifted
+        assertEquals("Спорт", out.get(2).name);
         assertEquals("Новости", out.get(3).name);
+    }
+
+    @Test
+    public void cataloguePriorityOrdersInsideTheShelf() {
+        PlaylistOrdering.Row second = row(1, "Второй", Categories.MUSIC, 0);
+        second.priority = 2;
+        PlaylistOrdering.Row first = row(2, "Первый", Categories.MUSIC, 0);
+        first.priority = 1;
+        List<PlaylistOrdering.Row> input = new ArrayList<PlaylistOrdering.Row>();
+        input.add(second);
+        input.add(row(3, "Новости", Categories.RU_NEWS, 0));
+        input.add(first);
+        List<PlaylistOrdering.Row> out = PlaylistOrdering.order(input);
+        assertEquals("Первый", out.get(0).name);
+        assertEquals("Второй", out.get(1).name);
+        assertEquals("Новости", out.get(2).name);
+    }
+
+    @Test
+    public void krasnodarKraiEndsTheList() {
+        List<PlaylistOrdering.Row> input = new ArrayList<PlaylistOrdering.Row>();
+        input.add(row(1, "Краснодар", Categories.RU_KUBAN, 0));
+        input.add(row(2, "Новости", Categories.RU_NEWS, 0));
+        input.add(row(3, "Кино", Categories.MOVIES, 0));
+        List<PlaylistOrdering.Row> out = PlaylistOrdering.order(input);
+        assertEquals("Кино", out.get(0).name);
+        assertEquals("Новости", out.get(1).name);
+        assertEquals("Краснодар", out.get(2).name);
     }
 
     @Test

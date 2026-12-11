@@ -235,13 +235,6 @@ public final class Config {
                 "m3u", 5));
         list.add(new DefaultSource("https://iptv-org.github.io/iptv/languages/rus.m3u", "m3u", 10));
         list.add(new DefaultSource("https://iptv-org.github.io/iptv/countries/ru.m3u", "m3u", 20));
-        list.add(new DefaultSource("https://iptv-org.github.io/iptv/categories/news.m3u", "m3u", 25));
-        list.add(new DefaultSource("https://iptv-org.github.io/iptv/categories/sports.m3u", "m3u", 30));
-        list.add(new DefaultSource("https://iptv-org.github.io/iptv/categories/movies.m3u", "m3u", 35));
-        list.add(new DefaultSource("https://iptv-org.github.io/iptv/categories/kids.m3u", "m3u", 36));
-        list.add(new DefaultSource("https://iptv-org.github.io/iptv/categories/music.m3u", "m3u", 37));
-        list.add(new DefaultSource("https://github.com/iptv-org/iptv", "github_repo", 40));
-        list.add(new DefaultSource("https://iptv-org.github.io/iptv/index.m3u", "m3u", 50));
         return list;
     }
 

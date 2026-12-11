@@ -118,6 +118,7 @@ public final class CollectorEngine {
             ensureVkSource(db);
             migrateSourcesV2(db);
             migrateSourcesV3(db);
+            migrateSourcesV4(db);
             migrateSourcesDrmV1(db);
             migrateTimeShiftV1(db);
             int ts2 = migrateTimeShiftV2(db);
@@ -135,7 +136,6 @@ public final class CollectorEngine {
             int hqRetry = retryFederalHdOnce(db);
             int reverify = migrateReverifyUnverified(db);
             int fedReverify = migrateReverifyFederalSlow(db);
-            int catSources = migrateSourcesCatV1(db);
             int logosFixed = fixBlockedLogos(db);
             Config.migrateEpgSources(context);
             if (recategorized + fixed + purged + cleaned + refreshed + fedFixed + hqRetry
@@ -174,10 +174,10 @@ public final class CollectorEngine {
             ServiceState.setPhase("refresh");
             Logx.progress("Обновление списка источников…");
             boolean refreshDue = online
-                    && (manual || catSources > 0 || due(db, KV_NEXT_REFRESH));
+                    && (manual || due(db, KV_NEXT_REFRESH));
             boolean validateDue = online
                     && (manual || builtinAdded > 0 || hqRetry > 0 || reverify > 0
-                    || fedReverify > 0 || catSources > 0 || due(db, KV_NEXT_VALIDATE));
+                    || fedReverify > 0 || due(db, KV_NEXT_VALIDATE));
             boolean retryDue = online && (manual || due(db, KV_NEXT_RETRY));
             // The stored guide may stop covering the current time (an upgrade
             // from a build whose parse was cut short, or a guide without the
@@ -1476,38 +1476,28 @@ public final class CollectorEngine {
     }
 
     /**
-     * One-time 0.3.5 step: category feeds and the global index are enabled
-     * again. The 0.2 filter disabled them to keep the first import small,
-     * but the fresh install they produced carries only a fraction of the
-     * channels the older box shows — the missing sport and documentary
-     * channels live exactly in those lists. The clean-playlist switch still
-     * hides every foreign and religious channel they bring in.
-     *
-     * @return number of sources switched on (0 = nothing to do)
+     * One-time 0.7.0 step: the global index and the five world category feeds
+     * are switched off for good. 0.3.5 enabled them to fill gaps, but on TX5
+     * they imported 9 000 rows to produce a few hundred live ones and every
+     * Indian, Chinese and Arabic feed the playlist carried. The editorial
+     * catalogue now decides the lineup, and the Russian lists already carry
+     * everything the household watches.
      */
-    private int migrateSourcesCatV1(SQLiteDatabase db) {
-        if (!KvDao.get(db, "sources_cat_v1", "").isEmpty()) {
-            return 0;
+    private void migrateSourcesV4(SQLiteDatabase db) {
+        if (!KvDao.get(db, "sources_v4", "").isEmpty()) {
+            return;
         }
-        int enabled = 0;
         try {
-            android.database.Cursor c = db.rawQuery(
-                    "SELECT COUNT(*) FROM sources WHERE kind='m3u'"
-                            + " AND (url LIKE '%/categories/%' OR url LIKE '%/index.m3u%')",
-                    null);
-            if (c.moveToFirst()) {
-                enabled = c.getInt(0);
-            }
-            c.close();
-            db.execSQL("UPDATE sources SET enabled=1 WHERE kind='m3u'"
-                    + " AND (url LIKE '%/categories/%' OR url LIKE '%/index.m3u%')");
-            KvDao.put(db, "sources_cat_v1", "1");
-            Logx.i("sources", "Шаг 0.3.5: категорийные списки и индекс включены ("
-                    + enabled + " источников)");
+            int off = db.compileStatement("UPDATE sources SET enabled=0 WHERE kind='github_repo'"
+                    + " OR url LIKE '%iptv-org.github.io/iptv/index.m3u%'"
+                    + " OR url LIKE '%iptv-org.github.io/iptv/categories/%'")
+                    .executeUpdateDelete();
+            KvDao.put(db, "sources_v4", "1");
+            Logx.i("sources", "Шаг 0.7.0: мировой индекс и категории отключены ("
+                    + off + " источников)");
         } catch (Throwable t) {
-            Logx.w("sources", "Включение категорий: " + t.getClass().getSimpleName());
+            Logx.w("sources", "Отключение мировых списков: " + t.getClass().getSimpleName());
         }
-        return enabled;
     }
 
     /**

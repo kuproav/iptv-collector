@@ -11,13 +11,10 @@ import java.util.List;
  * Rules:
  * 1) the approved federal twenty come first, in the approved order;
  * 2) other federal channels (category ru_federal) follow them;
- * 3) the rest are grouped by category rank; inside a group channels that
- *    already have a slot keep their relative order, unplaced (slot 0)
- *    channels are appended after them alphabetically;
- * 4) a quality stream (Rutube/VK/NTV CDN) is promoted ahead of the other
- *    channels after the federal twenty, except for local channels, which stay
- *    at the very end of the list whatever their stream quality is;
- * 5) the final order is renumbered 1..N, so positions never have gaps when
+ * 3) the rest are grouped by category rank; inside a group channels follow
+ *    the editorial priority from the catalogue, then keep their relative
+ *    order and alphabetically for the rest;
+ * 4) the final order is renumbered 1..N, so positions never have gaps when
  *    channels appear or disappear.
  */
 public final class PlaylistOrdering {
@@ -33,6 +30,8 @@ public final class PlaylistOrdering {
         public boolean foreign;
         /** Stream is a Rutube CDN mirror: promoted right after the federal twenty. */
         public boolean quality;
+        /** Order inside the category from the curated catalogue (0 = unranked). */
+        public int priority;
         /** Slot after ordering, 1-based. */
         public int newSlot;
 
@@ -81,17 +80,10 @@ public final class PlaylistOrdering {
                     }
                     return nameCompare(a, b);
                 }
-                // Quality mirrors (Rutube/VK/NTV) are the streams that actually
-                // hold 720p+ and survive the health check, so outside the
-                // federal block they take the earliest free slots. Local
-                // channels are excluded: they always go last.
-                boolean af = Categories.RU_FEDERAL.equals(a.category);
-                boolean bf = Categories.RU_FEDERAL.equals(b.category);
-                boolean ar = Categories.RU_REGIONAL.equals(a.category);
-                boolean br = Categories.RU_REGIONAL.equals(b.category);
-                if (!af && !bf && !ar && !br && a.quality != b.quality) {
-                    return a.quality ? -1 : 1;
-                }
+                // Channels are grouped into solid editorial shelves: the
+                // registry already guarantees a working stream per channel, so
+                // promoting Rutube/VK feeds would split "Кино" or "Музыка"
+                // into two distant blocks.
                 int ra = Categories.rank(a.category);
                 int rb = Categories.rank(b.category);
                 if (ra != rb) {
@@ -101,6 +93,11 @@ public final class PlaylistOrdering {
                 // at the end of their category
                 if (a.foreign != b.foreign) {
                     return a.foreign ? 1 : -1;
+                }
+                // Editorial order inside the shelf: the registry puts the top
+                // brand first instead of sorting channels alphabetically.
+                if (a.priority != b.priority) {
+                    return a.priority < b.priority ? -1 : 1;
                 }
                 // keep the previously earned position; unplaced go last
                 boolean as = a.slot > 0;

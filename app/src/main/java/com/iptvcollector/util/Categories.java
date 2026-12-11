@@ -15,6 +15,8 @@ public final class Categories {
     public static final String KIDS = "kids";
     public static final String MUSIC = "music";
     public static final String SPORTS = "sports";
+    public static final String TRAVEL = "travel";
+    public static final String RU_KUBAN = "ru_kuban";
     public static final String INTERNATIONAL = "international";
     public static final String OTHER = "other";
     public static final String RELIGION = "religion";
@@ -46,10 +48,12 @@ public final class Categories {
         ALL.add(new Def(RU_NEWS, "Российские новости", 5));
         ALL.add(new Def(ENTERTAINMENT, "Развлечения", 6));
         ALL.add(new Def(EDU_DOC, "Познавательное и документальное", 7));
-        ALL.add(new Def(INTERNATIONAL, "Зарубежные", 8));
-        ALL.add(new Def(OTHER, "Другие", 9));
-        ALL.add(new Def(RELIGION, "Религия", 10));
-        ALL.add(new Def(RU_REGIONAL, "Российские региональные", 11));
+        ALL.add(new Def(TRAVEL, "Путешествия", 8));
+        ALL.add(new Def(INTERNATIONAL, "Зарубежные", 9));
+        ALL.add(new Def(OTHER, "Другие", 10));
+        ALL.add(new Def(RELIGION, "Религия", 11));
+        ALL.add(new Def(RU_REGIONAL, "Российские региональные", 12));
+        ALL.add(new Def(RU_KUBAN, "Краснодар и край", 13));
     }
 
     private Categories() {
