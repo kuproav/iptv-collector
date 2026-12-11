@@ -186,6 +186,16 @@ public final class Federal {
         return indexOf(channelName) >= 0;
     }
 
+    /**
+     * True when the name is the first (canonical) alias of its federal slot:
+     * "Россия К" yes, "Россия Культура" no. Used to prefer the approved
+     * spelling when two copies of a federal channel are merged.
+     */
+    public static boolean isPrimaryAlias(String channelName) {
+        int slot = indexOf(channelName);
+        return slot >= 0 && ALIASES.get(slot).get(0).equals(Text.nameKey(channelName));
+    }
+
     /** Number of anchor channels (20). */
     public static int size() {
         return SLOTS.length;

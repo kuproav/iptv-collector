@@ -160,6 +160,37 @@ public final class StreamDao {
         return null;
     }
 
+    /**
+     * Best verified stream that is not a time-shifted copy of the channel.
+     *
+     * <p>iptv-org publishes "Россия 1 +1" and "Россия К dubl2" under the same
+     * tvg-id base as the live channel, so the shift sometimes wins the quality
+     * ranking and the viewer gets another hour of the schedule under the main
+     * name. The playlist prefers a real live feed whenever one is verified.</p>
+     */
+    public static Stream bestLive(SQLiteDatabase db, long channelId) {
+        Cursor c = null;
+        try {
+            String sort = "height DESC,"
+                    + " CASE WHEN latency_ms>0 THEN 0 ELSE 1 END ASC,"
+                    + " latency_ms ASC, fail_streak ASC, last_ok DESC, id ASC";
+            c = db.query("streams", COLS, "channel_id=? AND active=1 AND status=1",
+                    new String[]{String.valueOf(channelId)}, null, null, sort, null);
+            while (c.moveToNext()) {
+                String url = c.getString(c.getColumnIndexOrThrow("url"));
+                if (!Urls.isTimeShift(url)) {
+                    return map(c);
+                }
+            }
+        } catch (Exception ignored) {
+        } finally {
+            if (c != null) {
+                c.close();
+            }
+        }
+        return null;
+    }
+
     /** Inserts a stream if the URL is new; returns its id. */
     public static long upsert(SQLiteDatabase db, long channelId, long sourceId, String url) {
         String key = Urls.key(url);

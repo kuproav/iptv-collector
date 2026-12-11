@@ -123,6 +123,21 @@ public class TextAndUrlsTest {
         assertFalse(Urls.isQualityStream(null));
     }
 
+    @Test
+    public void detectsTimeShiftStreams() {
+        assertTrue(Urls.isTimeShift(
+                "https://stream.smotrim.ru/hls2/russia1_plus1/playlist_5.m3u8"));
+        assertTrue(Urls.isTimeShift(
+                "https://stream.smotrim.ru/hls2/russia_k_dubl2/playlist_5.m3u8"));
+        assertTrue(Urls.isTimeShift(
+                "https://streaming.thestream.cyou/live/210-req_offset_28000000.m3u8"));
+        assertFalse(Urls.isTimeShift("http://live.15plusmg.ru/memfs/a.m3u8"));
+        assertFalse(Urls.isTimeShift("https://stream.plustv.by/plustv/playlist.m3u8"));
+        assertFalse(Urls.isTimeShift("https://example.com/plus/index.m3u8"));
+        assertFalse(Urls.isTimeShift("https://example.com/live/index.m3u8"));
+        assertFalse(Urls.isTimeShift(null));
+    }
+
     private static String repeat(char c, int n) {
         StringBuilder sb = new StringBuilder(n);
         for (int i = 0; i < n; i++) {

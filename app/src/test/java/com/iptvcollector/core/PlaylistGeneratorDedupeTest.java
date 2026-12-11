@@ -2,11 +2,13 @@ package com.iptvcollector.core;
 
 import static org.junit.Assert.assertEquals;
 
+import com.iptvcollector.db.Channel;
 import com.iptvcollector.playlist.PlaylistBuilder;
 
 import org.junit.Test;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -92,5 +94,69 @@ public class PlaylistGeneratorDedupeTest {
         in.add(item("Мир", "Федеральные", "http://a.example/mir.m3u8"));
         in.add(item("Мир", "Федеральные", "http://b.example/mir.m3u8"));
         assertEquals(1, PlaylistGenerator.uniqueItems(in).size());
+    }
+
+    @Test
+    public void mergesTheSameChannelFromTwoSources() {
+        Channel publicCopy = channel(1, "Дон 24", "Don24.ru", "ru_news",
+                "http://a.example/don.m3u8", 720, 200);
+        Channel provider = channel(2, "ДОН 24 HD", "don-24", "ru_regional",
+                "http://b.example/don.m3u8", 1080, 300);
+
+        List<Channel> out = PlaylistGenerator.mergeDuplicates(
+                Arrays.asList(publicCopy, provider));
+
+        assertEquals(1, out.size());
+        assertEquals("http://b.example/don.m3u8", out.get(0).streamUrl);
+        assertEquals("ru_regional", out.get(0).category);
+        assertEquals("Дон 24", out.get(0).name);
+    }
+
+    @Test
+    public void latinAndCyrillicCopiesMergeWithTheBetterStreamAndName() {
+        Channel latin = channel(1, "Smotrim 100% Klassika (1080p)", "Smotrim100Klassika.ru",
+                "movies", "http://a.example/k.m3u8", 1080, 100);
+        Channel cyrillic = channel(2, "Смотрим 100% Классика", "",
+                "movies", "http://b.example/k.m3u8", 720, 100);
+
+        List<Channel> out = PlaylistGenerator.mergeDuplicates(
+                Arrays.asList(latin, cyrillic));
+
+        assertEquals(1, out.size());
+        assertEquals("http://a.example/k.m3u8", out.get(0).streamUrl);
+        assertEquals("Смотрим 100% Классика", out.get(0).name);
+        assertEquals("Smotrim100Klassika.ru", out.get(0).tvgIdBase);
+    }
+
+    @Test
+    public void timeShiftAndSemanticParenthesesAreNotMerged() {
+        Channel live = channel(1, "Россия К", "RussiaK.ru", "ru_federal",
+                "http://a.example/live.m3u8", 1080, 100);
+        Channel shift = channel(2, "Россия К (+2)", "", "ru_federal",
+                "http://b.example/shift.m3u8", 1080, 100);
+        Channel sever = channel(3, "Север", "Sever.ru", "entertainment",
+                "http://a.example/sever.m3u8", 720, 100);
+        Channel naryan = channel(4, "Север (Нарьян-Мар)", "sever", "ru_regional",
+                "http://b.example/naryan.m3u8", 720, 100);
+
+        List<Channel> out = PlaylistGenerator.mergeDuplicates(
+                Arrays.asList(live, shift, sever, naryan));
+
+        assertEquals(4, out.size());
+    }
+
+    private static Channel channel(long id, String name, String tvgId, String category,
+                                   String url, int height, long latency) {
+        Channel ch = new Channel();
+        ch.id = id;
+        ch.name = name;
+        ch.tvgId = tvgId;
+        ch.tvgIdBase = tvgId;
+        ch.category = category;
+        ch.streamUrl = url;
+        ch.streamHeight = height;
+        ch.streamLatency = latency;
+        ch.status = 1;
+        return ch;
     }
 }

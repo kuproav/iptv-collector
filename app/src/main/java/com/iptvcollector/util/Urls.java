@@ -89,6 +89,28 @@ public final class Urls {
     }
 
     /**
+     * True for a URL that is a time-shifted copy of a channel rather than its
+     * live feed: "russia1_plus1", "russia_k_dubl2", "...req_offset_...".
+     *
+     * <p>The match needs a separator before the marker and a number after it,
+     * so ordinary names such as "plustv", "15plusmg" or "plus/index" do not
+     * count.</p>
+     */
+    public static boolean isTimeShift(String url) {
+        if (Text.isBlank(url)) {
+            return false;
+        }
+        String u = url.toLowerCase(java.util.Locale.ROOT);
+        if (u.contains("req_offset_")) {
+            return true;
+        }
+        java.util.regex.Matcher m = java.util.regex.Pattern
+                .compile("[/_.-](?:plus|dubl)\\d{1,2}(?:[/_.-]|$)")
+                .matcher(u);
+        return m.find();
+    }
+
+    /**
      * Official, open CDN mirrors (Rutube, VK, NTV) that are worth placing in
      * the first playlist slots: they are 720p+ and keep a correct HLS window.
      */

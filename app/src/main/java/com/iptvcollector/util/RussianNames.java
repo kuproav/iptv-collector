@@ -82,6 +82,33 @@ public final class RussianNames {
             {"ntv sledstviye veli", "НТВ Следствие вели"},
             {"kvn tv", "КВН ТВ"},
             {"zvezda plus", "Звезда Плюс"},
+            // channels that public lists publish in Latin while the provider
+            // publishes them in Cyrillic; without these the same channel came
+            // to the playlist twice under two scripts
+            {"subbota", "Суббота!"},
+            {"суббота", "Суббота!"},
+            {"пятница", "Пятница!"},
+            {"prodvizhenie", "Продвижение"},
+            {"smotrim 100 klassika", "Смотрим 100% Классика"},
+            {"smotrim 100 lyubov", "Смотрим 100% Любовь"},
+            {"smotrim 100 muzhskoe", "Смотрим 100% Мужское"},
+            {"smotrim 100 fakty", "Смотрим 100% Факты"},
+            {"smotrim 100 prazdnik", "Смотрим 100% Праздник"},
+            {"smotrim 100 detskoe", "Смотрим 100% Детское"},
+            {"smotrim 100 gorkogo", "Смотрим 100% Горького"},
+            {"vesti fm", "Вести ФМ"},
+            {"kavkaz 24", "Кавказ 24"},
+            {"maidan", "Майдан"},
+            {"sankt peterburg", "Санкт-Петербург"},
+            {"samara gis", "Самара-Гис"},
+            {"tavriya", "Таврия"},
+            {"tonus", "Тонус"},
+            {"volga", "Волга"},
+            {"bashkortostan 24", "Башкортостан 24"},
+            {"belgorod 24", "Белгород 24"},
+            {"volgograd 24", "Волгоград 24"},
+            {"yakutiya 24", "Якутия 24"},
+            {"arhyz 24", "Архыз 24"},
     };
 
     private static final Map<String, String> BY_KEY = build();

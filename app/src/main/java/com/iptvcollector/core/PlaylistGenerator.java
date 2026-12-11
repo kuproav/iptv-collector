@@ -7,10 +7,13 @@ import com.iptvcollector.db.Channel;
 import com.iptvcollector.db.ChannelDao;
 import com.iptvcollector.db.Db;
 import com.iptvcollector.db.KvDao;
+import com.iptvcollector.db.Stream;
+import com.iptvcollector.db.StreamDao;
 import com.iptvcollector.m3u.M3uParser;
 import com.iptvcollector.playlist.PlaylistBuilder;
 import com.iptvcollector.util.AtomicFiles;
 import com.iptvcollector.util.Categories;
+import com.iptvcollector.util.ChannelNames;
 import com.iptvcollector.util.Federal;
 import com.iptvcollector.util.GuideNames;
 import com.iptvcollector.util.Logos;
@@ -64,6 +67,18 @@ public final class PlaylistGenerator {
             }
             return out;
         }
+        // One channel can arrive from several lists under different spellings
+        // ("Дон 24" / "ДОН 24 HD", "Смотрим 100% Классика" / "Smotrim 100%
+        // Klassika (1080p)"). Merge those copies before ordering, so the
+        // survivor keeps the best stream, the best name and the right category.
+        int beforeMerge = rows.size();
+        rows = mergeDuplicates(rows);
+        if (rows.size() != beforeMerge) {
+            Logx.i("playlist", "Слито дублей каналов: " + (beforeMerge - rows.size()));
+        }
+        // A time-shifted feed ("Россия 1 +1", "Россия К dubl2") must never play
+        // under the live channel's name; prefer a verified live mirror.
+        preferLiveFeeds(db, rows);
         // Stable per-channel positions: federal twenty first, then the rest.
         // Positions are renumbered without gaps and persisted, so a channel
         // keeps its place even when its stream URL changes.
@@ -105,13 +120,16 @@ public final class PlaylistGenerator {
                 continue;
             }
             PlaylistBuilder.Item item = new PlaylistBuilder.Item();
-            item.name = ch.name;
+            String shown = ChannelNames.display(ch.name, ch.tvgIdBase);
+            item.name = shown.isEmpty() ? ch.name : shown;
             item.tvgId = ch.tvgIdBase;
             // tvg-name is what DRM Play sends to its EPG service for the guide
             // lookup; stream details in it ("(1080p)", "[Not 24/7]") make the
             // service miss the channel, so match against a clean name while
             // the title keeps the full label.
-            item.tvgName = GuideNames.forMatch(ch.tvgName.isEmpty() ? ch.name : ch.tvgName);
+            String guide = ch.tvgName.isEmpty() ? item.name : ch.tvgName;
+            guide = ChannelNames.display(guide, ch.tvgIdBase);
+            item.tvgName = GuideNames.forMatch(guide.isEmpty() ? item.name : guide);
             item.logo = resolveLogo(ch);
             item.group = Categories.title(ch.category);
             item.url = ch.streamUrl;
@@ -192,6 +210,117 @@ public final class PlaylistGenerator {
 
     public static int lastCount(Context c) {
         return (int) KvDao.getLong(Db.get(c).getReadableDatabase(), KV_LAST_COUNT, 0);
+    }
+
+    /**
+     * Collapses copies of one channel that came from different sources.
+     *
+     * <p>The first copy becomes the survivor; later ones contribute their
+     * better stream, better display name, usable tvg-id and the more specific
+     * category. The order of the first occurrences is preserved, so the
+     * federal block and the existing slots do not move.</p>
+     *
+     * <p>Pure function over the row list, unit-testable.</p>
+     */
+    static List<Channel> mergeDuplicates(List<Channel> rows) {
+        List<Channel> out = new ArrayList<Channel>(rows.size());
+        Map<String, Channel> byKey = new HashMap<String, Channel>(rows.size() * 2);
+        for (Channel ch : rows) {
+            String key = ChannelNames.identity(ch.name, ch.tvgIdBase);
+            if (key.isEmpty()) {
+                out.add(ch);
+                continue;
+            }
+            Channel kept = byKey.get(key);
+            if (kept == null) {
+                byKey.put(key, ch);
+                out.add(ch);
+            } else {
+                mergeInto(kept, ch);
+            }
+        }
+        return out;
+    }
+
+    /** True when the title needs no cleanup: no quality tags, no translation. */
+    private static boolean isCleanName(String name, String tvgId) {
+        String raw = Text.trim(name);
+        return !raw.isEmpty() && raw.equals(ChannelNames.display(raw, tvgId));
+    }
+
+    private static void mergeInto(Channel kept, Channel add) {
+        if (Quality.isBetterStream(add.streamHeight, add.streamLatency, add.streamFailStreak,
+                add.streamLastOk, kept.streamHeight, kept.streamLatency, kept.streamFailStreak,
+                kept.streamLastOk)) {
+            kept.streamId = add.streamId;
+            kept.streamUrl = add.streamUrl;
+            kept.streamStatus = add.streamStatus;
+            kept.streamHeight = add.streamHeight;
+            kept.streamLatency = add.streamLatency;
+            kept.streamFailStreak = add.streamFailStreak;
+            kept.streamLastOk = add.streamLastOk;
+        }
+        boolean betterName = ChannelNames.score(add.name, add.tvgIdBase)
+                > ChannelNames.score(kept.name, kept.tvgIdBase);
+        if (!betterName && ChannelNames.score(add.name, add.tvgIdBase)
+                == ChannelNames.score(kept.name, kept.tvgIdBase)) {
+            // equal-looking names: prefer the spelling that needs no cleanup,
+            // so "Смотрим 100% Классика" beats "Smotrim 100% Klassika (1080p)"
+            boolean addClean = isCleanName(add.name, add.tvgIdBase);
+            boolean keptClean = isCleanName(kept.name, kept.tvgIdBase);
+            betterName = addClean && !keptClean;
+        }
+        if (betterName) {
+            kept.name = add.name;
+            if (!add.tvgName.isEmpty()) {
+                kept.tvgName = add.tvgName;
+            }
+        }
+        boolean keptIdUsable = Text.isUsableTvgId(Text.tvgIdBase(kept.tvgId));
+        boolean addIdUsable = Text.isUsableTvgId(Text.tvgIdBase(add.tvgId));
+        if (addIdUsable && (!keptIdUsable || betterName)) {
+            kept.tvgId = add.tvgId;
+            kept.tvgIdBase = add.tvgIdBase;
+            kept.epgId = add.epgId;
+        }
+        if (kept.logo.isEmpty() && !add.logo.isEmpty()) {
+            kept.logo = add.logo;
+        }
+        if ("ru".equals(add.language) && !"ru".equals(kept.language)) {
+            kept.language = "ru";
+        }
+        kept.category = ChannelNames.preferredCategory(kept.category, add.category);
+        if (kept.isForeign != 0 && add.isForeign == 0) {
+            kept.isForeign = 0;
+        }
+    }
+
+    /**
+     * Replaces a time-shifted preferred stream with a verified live one.
+     *
+     * <p>"Россия 1" in the playlist used to play {@code russia1_plus1} and
+     * "Россия К" {@code russia_k_dubl2}, which shifts the whole schedule by
+     * one and two hours while the guide stays on the live grid.</p>
+     */
+    private void preferLiveFeeds(SQLiteDatabase db, List<Channel> rows) {
+        for (Channel ch : rows) {
+            if (!Urls.isTimeShift(ch.streamUrl)) {
+                continue;
+            }
+            Stream live = StreamDao.bestLive(db, ch.id);
+            if (live == null) {
+                continue;
+            }
+            ch.streamId = live.id;
+            ch.streamUrl = live.url;
+            ch.streamStatus = live.status;
+            ch.streamHeight = live.height;
+            ch.streamLatency = live.latencyMs;
+            ch.streamFailStreak = live.failStreak;
+            ch.streamLastOk = live.lastOk;
+            Logx.i("playlist", "Сдвиг времени заменён на live-поток: "
+                    + Text.oneLine(ch.name, 40));
+        }
     }
 
     /**
