@@ -89,6 +89,25 @@ public final class Urls {
     }
 
     /**
+     * True for a URL that is a provider's "this channel is blocked / not
+     * available" card rather than a stream. Cinerama, for example, redirects
+     * every unavailable channel to {@code /blocked/index.m3u8}, which is a
+     * perfectly valid 1080p HLS still with a QR-code picture — the old static
+     * check could not see it because the card is encoded at ~1.7 Mbps.
+     */
+    public static boolean isPlaceholder(String url) {
+        if (Text.isBlank(url)) {
+            return false;
+        }
+        String u = url.toLowerCase(java.util.Locale.ROOT);
+        return u.contains("/blocked/") || u.endsWith("/blocked")
+                || u.contains("/geoblock/") || u.contains("/geo-blocked/")
+                || u.contains("/geoblocked/")
+                || u.contains("/noaccess/") || u.contains("/no-access/")
+                || u.contains("/access-denied/");
+    }
+
+    /**
      * True for a URL that is a time-shifted copy of a channel rather than its
      * live feed: "russia1_plus1", "russia_k_dubl2", "...req_offset_...".
      *

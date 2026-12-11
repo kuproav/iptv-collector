@@ -124,6 +124,16 @@ public class TextAndUrlsTest {
     }
 
     @Test
+    public void detectsPlaceholderRedirects() {
+        assertTrue(Urls.isPlaceholder("https://stream8.cinerama.uz/blocked/index.m3u8"));
+        assertTrue(Urls.isPlaceholder("https://cdn.example/geoblocked/index.m3u8"));
+        assertTrue(Urls.isPlaceholder("https://cdn.example/noaccess/playlist.m3u8"));
+        assertFalse(Urls.isPlaceholder("https://cdn.example/live/index.m3u8"));
+        assertFalse(Urls.isPlaceholder("https://blocked.example/live/index.m3u8"));
+        assertFalse(Urls.isPlaceholder(null));
+    }
+
+    @Test
     public void detectsTimeShiftStreams() {
         assertTrue(Urls.isTimeShift(
                 "https://stream.smotrim.ru/hls2/russia1_plus1/playlist_5.m3u8"));

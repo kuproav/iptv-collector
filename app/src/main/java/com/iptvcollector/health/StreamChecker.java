@@ -124,6 +124,17 @@ public final class StreamChecker {
             return r;
         }
         r.bytes = body.bytes.length;
+        // A provider that has no right to show the channel often redirects to
+        // a "blocked" card: a valid 1080p HLS still with a QR-code picture.
+        // It passes every byte/bitrate check, so the redirect target itself is
+        // the only reliable signal.
+        if (Urls.isPlaceholder(r.finalUrl)) {
+            r.ok = false;
+            r.hardFail = true;
+            r.reason = "placeholder-redirect";
+            r.latencyMs = System.currentTimeMillis() - started;
+            return r;
+        }
         String text = playlistText(body.bytes);
         String ct = Net.normalizeContentType(r.contentType);
         boolean hls = Urls.looksHls(url, ct) || text.contains("#EXTM3U")
