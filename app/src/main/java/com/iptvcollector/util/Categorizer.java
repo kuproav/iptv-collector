@@ -50,6 +50,15 @@ public final class Categorizer {
     };
 
     /**
+     * The Smotrim (ВГТРК) FAST package: one brand, one shelf. Checked before
+     * the genre keywords so "Смотрим 100% Детское" does not split off into
+     * "Детские" and "Смотрим 100% Факты" into documentaries.
+     */
+    private static final String[] SMOTRIM = {
+            "смотрим", "smotrim"
+    };
+
+    /**
      * Krasnodar Krai: the only regional block the household watches. Checked
      * before sport/news, so "Прибой ТВ Спорт" and "Сочи 24" land here.
      */
@@ -149,6 +158,9 @@ public final class Categorizer {
             return Categories.RELIGION;
         }
         boolean foreign = isForeign(name, group, language, tvgId);
+        if (Text.containsAny(both, SMOTRIM)) {
+            return Categories.SMOTRIM;
+        }
         if (!foreign && Text.containsAny(both, KUBAN)) {
             return Categories.RU_KUBAN;
         }

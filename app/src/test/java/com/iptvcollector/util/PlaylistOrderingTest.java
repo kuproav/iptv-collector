@@ -193,6 +193,27 @@ public class PlaylistOrderingTest {
     }
 
     @Test
+    public void requestedShelfOrder() {
+        List<PlaylistOrdering.Row> input = new ArrayList<PlaylistOrdering.Row>();
+        input.add(row(1, "Новости", Categories.RU_NEWS, 0));
+        input.add(row(2, "Путешествия", Categories.TRAVEL, 0));
+        input.add(row(3, "Наука", Categories.EDU_DOC, 0));
+        input.add(row(4, "Спорт", Categories.SPORTS, 0));
+        input.add(row(5, "Детское", Categories.KIDS, 0));
+        input.add(row(6, "Музыка", Categories.MUSIC, 0));
+        input.add(row(7, "Развлечения", Categories.ENTERTAINMENT, 0));
+        input.add(row(8, "Смотрим", Categories.SMOTRIM, 0));
+        input.add(row(9, "Кино", Categories.MOVIES, 0));
+        input.add(row(10, "Краснодар", Categories.RU_KUBAN, 0));
+        List<PlaylistOrdering.Row> out = PlaylistOrdering.order(input);
+        String[] expected = {"Кино", "Смотрим", "Развлечения", "Музыка", "Детское",
+                "Спорт", "Наука", "Путешествия", "Новости", "Краснодар"};
+        for (int i = 0; i < expected.length; i++) {
+            assertEquals(expected[i], out.get(i).name);
+        }
+    }
+
+    @Test
     public void federalChannelsKeepTheirOrderEvenWithoutRutube() {
         List<PlaylistOrdering.Row> input = new ArrayList<PlaylistOrdering.Row>();
         input.add(row(1, "Че", "ru_federal", 0));

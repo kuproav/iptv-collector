@@ -34,27 +34,31 @@ ru_federal	2x2		19
 ru_federal	Муз-ТВ	МУЗ-ТВ	20
 
 # ---------------------------------------------------------------- кино
-movies	Смотрим 100% Классика		1
-movies	Смотрим 100% Любовь		2
-movies	Смотрим 100% Мужское		3
-movies	Смотрим 100% Горького		4
-movies	Смотрим 100% Праздник		5
-movies	Смотрим: Честный Детектив		6
-movies	Кино и Жизнь	КИНО и ЖИЗНЬ	7
-movies	НТВ Сериалы	НТВ Сериалы Следствие вели...	8
-movies	Вне поля зрения		9
-movies	СТС Love		10
-movies	НТВ Следствие вели		11
-movies	Кинопремьера		12
-movies	Кинохит		13
-movies	Кинокомедия		14
-movies	Киносемья		15
-movies	TV1000		16
-movies	TV1000 Русское кино		17
-movies	Amedia Premium		18
-movies	Наше новое кино		19
-movies	Русский роман		20
-movies	Индийское кино		21
+movies	Кино и Жизнь	КИНО и ЖИЗНЬ	1
+movies	НТВ Сериалы	НТВ Сериалы Следствие вели...	2
+movies	Вне поля зрения		3
+movies	СТС Love		4
+movies	НТВ Следствие вели		5
+movies	Кинопремьера		6
+movies	Кинохит		7
+movies	Кинокомедия		8
+movies	Киносемья		9
+movies	TV1000		10
+movies	TV1000 Русское кино		11
+movies	Amedia Premium		12
+movies	Наше новое кино		13
+movies	Русский роман		14
+movies	Индийское кино		15
+
+# ---------------------------------------------------------------- Смотрим
+smotrim	Смотрим 100% Классика		1
+smotrim	Смотрим 100% Любовь		2
+smotrim	Смотрим 100% Мужское		3
+smotrim	Смотрим 100% Горького		4
+smotrim	Смотрим 100% Праздник		5
+smotrim	Смотрим: Честный Детектив		6
+smotrim	Смотрим 100% Детское		7
+smotrim	Смотрим 100% Факты		8
 
 # ---------------------------------------------------------------- музыка
 music	RU.TV	РУ.ТВ	1
@@ -74,16 +78,15 @@ music	ТНТ Music		14
 music	Bridge		15
 
 # ---------------------------------------------------------------- детские
-kids	Смотрим 100% Детское		1
-kids	Cartoon Classics	Cartoon Classics (Russia)	2
-kids	Радость моя		3
-kids	Мульт		4
-kids	СТС Kids		5
-kids	О!		6
-kids	Da Vinci		7
-kids	Gulli		8
-kids	Nickelodeon		9
-kids	Cartoon Network		10
+kids	Cartoon Classics	Cartoon Classics (Russia)	1
+kids	Радость моя		2
+kids	Мульт		3
+kids	СТС Kids		4
+kids	О!		5
+kids	Da Vinci		6
+kids	Gulli		7
+kids	Nickelodeon		8
+kids	Cartoon Network		9
 
 # ---------------------------------------------------------------- спорт
 sports	Матч Премьер		1
@@ -161,7 +164,6 @@ edu_doc	Autentic History		16
 edu_doc	True History		17
 edu_doc	History Hit		18
 edu_doc	Investigation Discovery	Investigation Discovery (United States)	19
-edu_doc	Смотрим 100% Факты		20
 
 # ---------------------------------------------------------------- путешествия
 travel	Travel Channel		1
