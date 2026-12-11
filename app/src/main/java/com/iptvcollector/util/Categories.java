@@ -11,6 +11,7 @@ public final class Categories {
     public static final String RU_NEWS = "ru_news";
     public static final String MOVIES = "movies";
     public static final String SMOTRIM = "smotrim";
+    public static final String NTV = "ntv";
     public static final String ENTERTAINMENT = "entertainment";
     public static final String EDU_DOC = "edu_doc";
     public static final String KIDS = "kids";
@@ -38,24 +39,25 @@ public final class Categories {
 
     static {
         // Playlist order requested by the household: the federal twenty first,
-        // then films, the Smotrim block, entertainment, music, kids and sport;
-        // news closes the thematic part after travel, and the local Krasnodar
-        // block is always last.
+        // then films, the Smotrim and NTV blocks, entertainment, music, kids
+        // and sport; news closes the thematic part after travel, and the local
+        // Krasnodar block is always last.
         ALL.add(new Def(RU_FEDERAL, "Российские федеральные", 0));
         ALL.add(new Def(MOVIES, "Кино и сериалы", 1));
         ALL.add(new Def(SMOTRIM, "Смотрим", 2));
-        ALL.add(new Def(ENTERTAINMENT, "Развлечения", 3));
-        ALL.add(new Def(MUSIC, "Музыка", 4));
-        ALL.add(new Def(KIDS, "Детские", 5));
-        ALL.add(new Def(SPORTS, "Спорт", 6));
-        ALL.add(new Def(EDU_DOC, "Познавательное и документальное", 7));
-        ALL.add(new Def(TRAVEL, "Путешествия", 8));
-        ALL.add(new Def(RU_NEWS, "Российские новости", 9));
-        ALL.add(new Def(INTERNATIONAL, "Зарубежные", 10));
-        ALL.add(new Def(OTHER, "Другие", 11));
-        ALL.add(new Def(RELIGION, "Религия", 12));
-        ALL.add(new Def(RU_REGIONAL, "Российские региональные", 13));
-        ALL.add(new Def(RU_KUBAN, "Краснодар и край", 14));
+        ALL.add(new Def(NTV, "НТВ", 3));
+        ALL.add(new Def(ENTERTAINMENT, "Развлечения", 4));
+        ALL.add(new Def(MUSIC, "Музыка", 5));
+        ALL.add(new Def(KIDS, "Детские", 6));
+        ALL.add(new Def(SPORTS, "Спорт", 7));
+        ALL.add(new Def(EDU_DOC, "Познавательное и документальное", 8));
+        ALL.add(new Def(TRAVEL, "Путешествия", 9));
+        ALL.add(new Def(RU_NEWS, "Российские новости", 10));
+        ALL.add(new Def(INTERNATIONAL, "Зарубежные", 11));
+        ALL.add(new Def(OTHER, "Другие", 12));
+        ALL.add(new Def(RELIGION, "Религия", 13));
+        ALL.add(new Def(RU_REGIONAL, "Российские региональные", 14));
+        ALL.add(new Def(RU_KUBAN, "Краснодар и край", 15));
     }
 
     private Categories() {

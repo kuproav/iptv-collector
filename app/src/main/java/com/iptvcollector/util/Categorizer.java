@@ -59,6 +59,16 @@ public final class Categorizer {
     };
 
     /**
+     * NTV's digital family: «НТВ Сериалы», «НТВ Следствие вели», «НТВ Хит»,
+     * «НТВ Право», «НТВ Стиль». Two-word patterns, so the federal «НТВ» itself
+     * keeps its federal slot.
+     */
+    private static final String[] NTV_FAMILY = {
+            "нтв сериал", "нтв следствие", "нтв хит", "нтв право", "нтв стиль",
+            "ntv serial", "ntv hit", "ntv pravo"
+    };
+
+    /**
      * Krasnodar Krai: the only regional block the household watches. Checked
      * before sport/news, so "Прибой ТВ Спорт" and "Сочи 24" land here.
      */
@@ -160,6 +170,9 @@ public final class Categorizer {
         boolean foreign = isForeign(name, group, language, tvgId);
         if (Text.containsAny(both, SMOTRIM)) {
             return Categories.SMOTRIM;
+        }
+        if (Text.containsAny(both, NTV_FAMILY)) {
+            return Categories.NTV;
         }
         if (!foreign && Text.containsAny(both, KUBAN)) {
             return Categories.RU_KUBAN;

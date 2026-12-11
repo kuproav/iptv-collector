@@ -204,10 +204,11 @@ public class PlaylistOrderingTest {
         input.add(row(7, "Развлечения", Categories.ENTERTAINMENT, 0));
         input.add(row(8, "Смотрим", Categories.SMOTRIM, 0));
         input.add(row(9, "Кино", Categories.MOVIES, 0));
-        input.add(row(10, "Краснодар", Categories.RU_KUBAN, 0));
+        input.add(row(10, "НТВ Хит", Categories.NTV, 0));
+        input.add(row(11, "Краснодар", Categories.RU_KUBAN, 0));
         List<PlaylistOrdering.Row> out = PlaylistOrdering.order(input);
-        String[] expected = {"Кино", "Смотрим", "Развлечения", "Музыка", "Детское",
-                "Спорт", "Наука", "Путешествия", "Новости", "Краснодар"};
+        String[] expected = {"Кино", "Смотрим", "НТВ Хит", "Развлечения", "Музыка",
+                "Детское", "Спорт", "Наука", "Путешествия", "Новости", "Краснодар"};
         for (int i = 0; i < expected.length; i++) {
             assertEquals(expected[i], out.get(i).name);
         }

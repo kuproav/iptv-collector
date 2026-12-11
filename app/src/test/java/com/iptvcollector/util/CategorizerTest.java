@@ -144,6 +144,18 @@ public class CategorizerTest {
     }
 
     @Test
+    public void ntvFamilyFormsOneShelfButFederalNtvStaysFederal() {
+        assertEquals(Categories.NTV,
+                Categorizer.categorize("НТВ Сериалы", "Кино", "ru"));
+        assertEquals(Categories.NTV,
+                Categorizer.categorize("НТВ Следствие вели", "Развлечения", "ru"));
+        assertEquals(Categories.NTV,
+                Categorizer.categorize("НТВ Хит", "Музыка", "ru"));
+        assertEquals(Categories.RU_FEDERAL,
+                Categorizer.categorize("НТВ", "Общие", "ru"));
+    }
+
+    @Test
     public void krasnodarKraiIsItsOwnBlock() {
         assertEquals(Categories.RU_KUBAN,
                 Categorizer.categorize("Кубань 24", "", "ru"));
@@ -195,16 +207,18 @@ public class CategorizerTest {
         // local channels at the very end
         assertEquals(1, Categories.rank(Categories.MOVIES));
         assertEquals(2, Categories.rank(Categories.SMOTRIM));
-        assertEquals(3, Categories.rank(Categories.ENTERTAINMENT));
-        assertEquals(4, Categories.rank(Categories.MUSIC));
-        assertEquals(5, Categories.rank(Categories.KIDS));
-        assertEquals(6, Categories.rank(Categories.SPORTS));
-        assertEquals(8, Categories.rank(Categories.TRAVEL));
-        assertEquals(9, Categories.rank(Categories.RU_NEWS));
-        assertEquals(12, Categories.rank(Categories.RELIGION));
-        assertEquals(13, Categories.rank(Categories.RU_REGIONAL));
-        assertEquals(14, Categories.rank(Categories.RU_KUBAN));
+        assertEquals(3, Categories.rank(Categories.NTV));
+        assertEquals(4, Categories.rank(Categories.ENTERTAINMENT));
+        assertEquals(5, Categories.rank(Categories.MUSIC));
+        assertEquals(6, Categories.rank(Categories.KIDS));
+        assertEquals(7, Categories.rank(Categories.SPORTS));
+        assertEquals(9, Categories.rank(Categories.TRAVEL));
+        assertEquals(10, Categories.rank(Categories.RU_NEWS));
+        assertEquals(13, Categories.rank(Categories.RELIGION));
+        assertEquals(14, Categories.rank(Categories.RU_REGIONAL));
+        assertEquals(15, Categories.rank(Categories.RU_KUBAN));
         assertEquals("Смотрим", Categories.title(Categories.SMOTRIM));
+        assertEquals("НТВ", Categories.title(Categories.NTV));
         assertEquals("Путешествия", Categories.title(Categories.TRAVEL));
         assertEquals("Краснодар и край", Categories.title(Categories.RU_KUBAN));
         assertEquals("Религия", Categories.title(Categories.RELIGION));
