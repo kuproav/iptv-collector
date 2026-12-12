@@ -184,7 +184,7 @@ public class MainActivity extends Activity {
         }
         // On a TV box there is no touch screen: put the remote's focus on the
         // main action so the first D-pad press works without hunting around.
-        btnToggle.requestFocus();
+        findViewById(R.id.btn_update).requestFocus();
         requestNotificationPermission();
     }
 
@@ -207,9 +207,9 @@ public class MainActivity extends Activity {
                 : Color.parseColor("#EF5350"));
         btnToggle.setText(running ? R.string.btn_stop : R.string.btn_start);
 
-        tvTotal.setText(getString(R.string.total_channels, s.total));
-        tvAvailable.setText(getString(R.string.available_channels, s.available));
-        tvUnavailable.setText(getString(R.string.unavailable_channels, s.unavailable));
+        tvTotal.setText(String.valueOf(s.total));
+        tvAvailable.setText(String.valueOf(s.available));
+        tvUnavailable.setText(String.valueOf(s.unavailable));
 
         tvLastSource.setText(getString(R.string.last_source_update, Ui.time(s.lastSourceUpdate)));
         tvLastValidation.setText(getString(R.string.last_validation, Ui.time(s.lastValidation)));

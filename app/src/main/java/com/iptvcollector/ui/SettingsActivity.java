@@ -66,6 +66,11 @@ public class SettingsActivity extends Activity {
 
     private void reload() {
         rows.clear();
+        // The three things done most often sit at the top: no scrolling needed.
+        add(TYPE_ACTION, "update_now", "Полное обновление сейчас", "Запустить", 0, 0);
+        add(TYPE_ACTION, "check_curated", "Проверить каналы каталога", "Запустить", 0, 0);
+        add(TYPE_INFO, "version", "Версия приложения",
+                BuildConfig.VERSION_NAME + " (" + BuildConfig.VERSION_CODE + ")", 0, 0);
         add(TYPE_NUMBER, Config.KEY_REFRESH_HOURS, "Обновление источников, ч",
                 String.valueOf(Config.refreshHours(this)), 1, 168);
         add(TYPE_NUMBER, Config.KEY_VALIDATE_HOURS, "Полная проверка каналов, ч",
@@ -98,12 +103,8 @@ public class SettingsActivity extends Activity {
                 Config.epgEnabled(this) ? "Включена" : "Выключена", 0, 0);
         add(TYPE_TEXT, Config.KEY_EPG_SOURCES, "Адреса XMLTV",
                 Config.epgSources(this).size() + " шт.", 0, 0);
-        add(TYPE_ACTION, "update_now", "Полное обновление сейчас", "Запустить", 0, 0);
-        add(TYPE_ACTION, "check_curated", "Проверить каналы каталога", "Запустить", 0, 0);
         add(TYPE_ACTION, "battery", "Работа в фоне (энергосбережение)",
                 "Открыть настройки", 0, 0);
-        add(TYPE_INFO, "version", "Версия приложения",
-                BuildConfig.VERSION_NAME + " (" + BuildConfig.VERSION_CODE + ")", 0, 0);
         adapter.notifyDataSetChanged();
         list.setSelection(0);
         list.requestFocus();

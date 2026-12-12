@@ -52,6 +52,7 @@
     <string name="notif_title">IPTV Collector</string>
     <string name="notif_text">Плейлист обновляется автоматически</string>
     <string name="btn_check_update">Проверить обновление</string>
+    <string name="btn_check_update_short">Обновление ПО</string>
     <string name="update_checking">Обновление: проверяю…</string>
     <string name="update_latest">Обновление: версия %1$s — последняя</string>
     <string name="update_available">Обновление: доступна версия %1$s — скачиваю…</string>
