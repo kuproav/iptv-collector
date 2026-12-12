@@ -48,6 +48,7 @@ public class CollectorService extends Service {
     public static final String ACTION_STOP = "com.iptvcollector.action.STOP";
     public static final String ACTION_TICK = "com.iptvcollector.action.TICK";
     public static final String ACTION_UPDATE_NOW = "com.iptvcollector.action.UPDATE_NOW";
+    public static final String ACTION_CHECK_CURATED = "com.iptvcollector.action.CHECK_CURATED";
     public static final String ACTION_RESTART_HTTP = "com.iptvcollector.action.RESTART_HTTP";
 
     private static final String CHANNEL_ID = "collector";
@@ -104,6 +105,7 @@ public class CollectorService extends Service {
         ensureHttpServer();
         ensureRemoteDpad();
         final boolean manual = ACTION_UPDATE_NOW.equals(action);
+        final boolean curated = ACTION_CHECK_CURATED.equals(action);
         if (engine != null && engine.isBusy()) {
             // A long task (usually a big XMLTV guide) is already running. Do not
             // queue another pass or keep short alarms firing: check again later.
@@ -114,19 +116,24 @@ public class CollectorService extends Service {
         worker.execute(new Runnable() {
             @Override
             public void run() {
-                doWork(manual);
+                doWork(manual, curated);
             }
         });
         Scheduler.scheduleNext(this);
         return START_STICKY;
     }
 
-    private void doWork(boolean manual) {
+    private void doWork(boolean manual, boolean curated) {
         acquireWakeLock();
         try {
-            ServiceState.setPhase(manual ? "manual" : "auto");
-            updateNotification(manual ? "Обновление по запросу…" : "Проверка каналов…");
-            engine.runDueTasks(manual);
+            ServiceState.setPhase(curated ? "curated" : (manual ? "manual" : "auto"));
+            updateNotification(curated ? "Проверка каналов каталога…"
+                    : (manual ? "Обновление по запросу…" : "Проверка каналов…"));
+            if (curated) {
+                engine.checkCuratedNow();
+            } else {
+                engine.runDueTasks(manual);
+            }
         } catch (Throwable t) {
             Logx.e("service", "Сбой: " + t.getClass().getSimpleName());
         } finally {

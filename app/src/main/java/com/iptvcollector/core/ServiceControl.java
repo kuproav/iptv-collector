@@ -47,6 +47,18 @@ public final class ServiceControl {
         }
     }
 
+    /** Validates only the editorial catalogue and rebuilds the playlist. */
+    public static void checkCurated(Context c) {
+        Config.setEnabled(c, true);
+        try {
+            Intent i = new Intent(c, CollectorService.class);
+            i.setAction(CollectorService.ACTION_CHECK_CURATED);
+            startService(c, i);
+        } catch (Throwable t) {
+            Log.w("IPTVCollector", "curated check service failed: " + t);
+        }
+    }
+
     public static void tick(Context c) {
         try {
             Intent i = new Intent(c, CollectorService.class);

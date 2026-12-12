@@ -222,6 +222,7 @@ public final class StreamDao {
                                 String contentType, boolean hls, int height, long now) {
         ContentValues v = new ContentValues();
         v.put("status", STATUS_OK);
+        v.put("active", 1);
         v.put("fail_streak", 0);
         v.put("last_ok", now);
         v.put("last_checked", now);

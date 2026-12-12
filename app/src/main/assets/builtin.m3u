@@ -41,3 +41,26 @@ https://cdn.ntv.ru/ntv0/index.m3u8
 # at every update, so no expiring token is stored in the APK.
 #EXTINF:-1 tvg-id="MatchTV.ru" tvg-name="Матч ТВ" group-title="Российские федеральные",Матч ТВ
 rutube://11bbbec75a2ceb8cf446ad16813c6eec
+# 0.7.4: the 90s mirror of DanceHits (DanceHits80 comes from the provider
+# list). Verified reachable from the test network; the collector checks it
+# before it can reach the playlist.
+#EXTINF:-1 tvg-id="DanceHits90.ru" tvg-name="DanceHits 90" group-title="Музыка",DanceHits 90
+http://dancehits90.denvs.ru:8080/index.m3u8
+# 0.7.4: NTV's series FAST channels. The provider list is MAC-dependent and
+# does not carry them on every box, so the official NTV CDN links are built in.
+# Each one is health-checked like any other stream: a dead link never reaches
+# the playlist.
+#EXTINF:-1 tvg-id="NTVPes.ru" tvg-name="Пёс" group-title="НТВ",Пёс
+https://cdn-dvr.ntv.ru/Pes/index.m3u8
+#EXTINF:-1 tvg-id="NTVBalabol.ru" tvg-name="Балабол" group-title="НТВ",Балабол
+https://cdn-dvr.ntv.ru/Balabol/index.m3u8
+#EXTINF:-1 tvg-id="NTVShef.ru" tvg-name="Шеф" group-title="НТВ",Шеф
+https://cdn-dvr.ntv.ru/Shef/index.m3u8
+#EXTINF:-1 tvg-id="NTVNevskiy.ru" tvg-name="Невский" group-title="НТВ",Невский
+https://cdn-dvr.ntv.ru/Nevskiy/index.m3u8
+#EXTINF:-1 tvg-id="NTVSkoraya.ru" tvg-name="Скорая помощь" group-title="НТВ",Скорая помощь
+https://cdn-dvr.ntv.ru/Skoraja_pomosh/index.m3u8
+#EXTINF:-1 tvg-id="NTVPerviyOtdel.ru" tvg-name="Первый отдел" group-title="НТВ",Первый отдел
+https://cdn-dvr.ntv.ru/Perviy_otdel/index.m3u8
+#EXTINF:-1 tvg-id="NTV5Minut.ru" tvg-name="5 минут тишины" group-title="НТВ",5 минут тишины
+https://cdn-dvr.ntv.ru/5_minut_tishiny/index.m3u8

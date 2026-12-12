@@ -1,6 +1,7 @@
 package com.iptvcollector.util;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -72,5 +73,16 @@ public class CuratedCatalogueTest {
     public void emptyOrNullInputIsNotActive() {
         assertTrue(!CuratedCatalogue.parse(null).active());
         assertTrue(!CuratedCatalogue.parse(new ArrayList<String>()).active());
+    }
+
+    @Test
+    public void signatureIsStableAndChangesWithTheRegistry() {
+        CuratedCatalogue a = catalogue();
+        assertEquals(a.signature(), catalogue().signature());
+        CuratedCatalogue b = CuratedCatalogue.parse(Arrays.asList(
+                "ru_federal\tПервый канал\t\t1",
+                "movies\tКино\t\t2"));
+        assertNotEquals(a.signature(), b.signature());
+        assertTrue(!b.signature().isEmpty());
     }
 }

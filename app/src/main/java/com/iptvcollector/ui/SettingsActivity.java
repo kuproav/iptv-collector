@@ -10,6 +10,7 @@ import android.widget.BaseAdapter;
 import android.widget.ListView;
 import android.widget.TextView;
 
+import com.iptvcollector.BuildConfig;
 import com.iptvcollector.R;
 import com.iptvcollector.core.Config;
 import com.iptvcollector.core.ServiceControl;
@@ -24,6 +25,7 @@ public class SettingsActivity extends Activity {
     private static final int TYPE_TOGGLE = 1;
     private static final int TYPE_TEXT = 2;
     private static final int TYPE_ACTION = 3;
+    private static final int TYPE_INFO = 4;
 
     private static final class Row {
         String key;
@@ -97,8 +99,11 @@ public class SettingsActivity extends Activity {
         add(TYPE_TEXT, Config.KEY_EPG_SOURCES, "Адреса XMLTV",
                 Config.epgSources(this).size() + " шт.", 0, 0);
         add(TYPE_ACTION, "update_now", "Полное обновление сейчас", "Запустить", 0, 0);
+        add(TYPE_ACTION, "check_curated", "Проверить каналы каталога", "Запустить", 0, 0);
         add(TYPE_ACTION, "battery", "Работа в фоне (энергосбережение)",
                 "Открыть настройки", 0, 0);
+        add(TYPE_INFO, "version", "Версия приложения",
+                BuildConfig.VERSION_NAME + " (" + BuildConfig.VERSION_CODE + ")", 0, 0);
         adapter.notifyDataSetChanged();
         list.setSelection(0);
         list.requestFocus();
@@ -116,10 +121,16 @@ public class SettingsActivity extends Activity {
     }
 
     private void edit(final Row row) {
+        if (row.type == TYPE_INFO) {
+            return;
+        }
         if (row.type == TYPE_ACTION) {
             if ("update_now".equals(row.key)) {
                 ServiceControl.updateNow(this);
                 Ui.toast(this, getString(R.string.update_started));
+            } else if ("check_curated".equals(row.key)) {
+                ServiceControl.checkCurated(this);
+                Ui.toast(this, getString(R.string.check_curated_started));
             } else if ("battery".equals(row.key)) {
                 openBatterySettings();
             }

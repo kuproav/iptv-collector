@@ -471,10 +471,12 @@ public final class ChannelDao {
             String sql = "SELECT c.id,c.name,c.category,c.language,c.status,"
                     + "c.preferred_stream_id,c.fail_streak,s.id,s.url,s.fail_streak,s.status"
                     + " FROM channels c LEFT JOIN streams s ON s.id=c.preferred_stream_id"
-                    + " WHERE c.last_check<=? AND c.pinned=0 AND (s.id IS NULL OR s.active=1)"
+                    + " WHERE c.last_check<=? AND c.pinned=0"
+                    + " AND (s.id IS NULL OR s.active=1 OR c.curated=1)"
                     + hidden
                     + (onlyUnavailable ? " AND c.status<>1" : "")
-                    + " ORDER BY CASE WHEN c.last_check=0 THEN 0 ELSE 1 END,"
+                    + " ORDER BY CASE WHEN c.curated=1 THEN 0 ELSE 1 END,"
+                    + " CASE WHEN c.last_check=0 THEN 0 ELSE 1 END,"
                     + " CASE WHEN c.language='ru' THEN 0 ELSE 1 END,"
                     + " CASE c.category"
                     + " WHEN 'ru_federal' THEN 0 WHEN 'ru_regional' THEN 1 WHEN 'ru_news' THEN 2"
@@ -514,7 +516,8 @@ public final class ChannelDao {
         String hidden = hideForeign ? HIDDEN_FILTER : "";
         String sql = "SELECT COUNT(*) FROM channels c"
                 + " LEFT JOIN streams s ON s.id=c.preferred_stream_id"
-                + " WHERE c.last_check<=? AND c.pinned=0 AND (s.id IS NULL OR s.active=1)"
+                + " WHERE c.last_check<=? AND c.pinned=0"
+                + " AND (s.id IS NULL OR s.active=1 OR c.curated=1)"
                 + hidden
                 + (onlyUnavailable ? " AND c.status<>1" : "");
         Cursor c = null;

@@ -3,6 +3,8 @@ package com.iptvcollector.core;
 import android.content.Context;
 import android.content.pm.PackageInfo;
 
+import com.iptvcollector.db.Db;
+
 import java.util.Map;
 
 /** JSON status document exposed at http://127.0.0.1:8765/status */
@@ -48,8 +50,47 @@ public final class StatusJson {
                     .append(v[0]).append(']');
         }
         sb.append('}');
+        // Diagnostic view of the editorial catalogue: channel status is not
+        // enough to appear in the playlist, the preferred stream must be
+        // verified and active too. This list shows both halves.
+        sb.append(",\"curated\":[");
+        appendCurated(c, sb);
+        sb.append(']');
         sb.append('}');
         return sb.toString();
+    }
+
+    private static void appendCurated(Context c, StringBuilder sb) {
+        android.database.Cursor cur = null;
+        try {
+            android.database.sqlite.SQLiteDatabase db =
+                    Db.get(c).getReadableDatabase();
+            cur = db.rawQuery("SELECT c.name,c.category,c.status,"
+                    + "ifnull(s.id,0),ifnull(s.status,-1),ifnull(s.active,-1),"
+                    + "ifnull(substr(s.url,1,120),'') "
+                    + "FROM channels c LEFT JOIN streams s ON s.id=c.preferred_stream_id "
+                    + "WHERE c.curated=1 ORDER BY c.category,c.name LIMIT 250", null);
+            boolean first = true;
+            while (cur.moveToNext()) {
+                if (!first) {
+                    sb.append(',');
+                }
+                first = false;
+                sb.append("{\"n\":\"").append(escape(cur.getString(0)))
+                        .append("\",\"c\":\"").append(escape(cur.getString(1)))
+                        .append("\",\"st\":").append(cur.getInt(2))
+                        .append(",\"sid\":").append(cur.getLong(3))
+                        .append(",\"sst\":").append(cur.getInt(4))
+                        .append(",\"act\":").append(cur.getInt(5))
+                        .append(",\"u\":\"").append(escape(cur.getString(6)))
+                        .append("\"}");
+            }
+        } catch (Throwable ignored) {
+        } finally {
+            if (cur != null) {
+                cur.close();
+            }
+        }
     }
 
     /**

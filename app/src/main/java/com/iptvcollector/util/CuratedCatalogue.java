@@ -53,6 +53,7 @@ public final class CuratedCatalogue {
     private final Map<String, Entry> byKey = new HashMap<String, Entry>();
     private final List<Entry> entries = new ArrayList<Entry>();
     private int malformed;
+    private String signature = "";
 
     private CuratedCatalogue() {
     }
@@ -121,7 +122,28 @@ public final class CuratedCatalogue {
                 }
             }
         }
+        out.signature = buildSignature(out.entries);
         return out;
+    }
+
+    /**
+     * Stable fingerprint of the registry. The collector stores it and, when it
+     * changes after an APK update, re-queues the catalogue channels for a
+     * health check instead of waiting for the general queue.
+     */
+    private static String buildSignature(List<Entry> entries) {
+        int h = 17;
+        for (Entry e : entries) {
+            h = h * 31 + e.name.hashCode();
+            h = h * 31 + e.category.hashCode();
+            h = h * 31 + e.priority;
+        }
+        return entries.size() + ":" + Integer.toHexString(h);
+    }
+
+    /** @return fingerprint of the parsed registry (stable across runs). */
+    public String signature() {
+        return signature;
     }
 
     public boolean active() {

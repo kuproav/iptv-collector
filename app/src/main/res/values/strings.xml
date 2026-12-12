@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">IPTV Collector</string>
+    <string name="app_version">версия %1$s (%2$d)</string>
+    <string name="btn_check_curated">Проверить каналы каталога</string>
+    <string name="check_curated_started">Проверка каналов каталога запущена</string>
     <string name="status_running">Служба работает</string>
     <string name="status_stopped">Служба остановлена</string>
     <string name="btn_start">Запустить</string>

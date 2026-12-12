@@ -24,6 +24,7 @@ import com.iptvcollector.providers.VkCatalog;
 import com.iptvcollector.util.Categorizer;
 import com.iptvcollector.util.Categories;
 import com.iptvcollector.util.ChannelNames;
+import com.iptvcollector.util.CuratedCatalogue;
 import com.iptvcollector.util.AtomicFiles;
 import com.iptvcollector.util.Federal;
 import com.iptvcollector.util.GuideNames;
@@ -133,13 +134,14 @@ public final class CollectorEngine {
             int refreshed = migrateQualityOrderV2(db);
             int fedFixed = migrateFederalCategories(db);
             int builtinAdded = migrateBuiltinAssets(db);
+            int curatedReset = syncCurated(db);
             int hqRetry = retryFederalHdOnce(db);
             int reverify = migrateReverifyUnverified(db);
             int fedReverify = migrateReverifyFederalSlow(db);
             int logosFixed = fixBlockedLogos(db);
             Config.migrateEpgSources(context);
             if (recategorized + fixed + purged + cleaned + refreshed + fedFixed + hqRetry
-                    + logosFixed + ts2 + streamKeys + identity + empties > 0) {
+                    + logosFixed + ts2 + streamKeys + identity + empties + curatedReset > 0) {
                 // the visible playlist must reflect the new categories even
                 // when no scheduled task is due in this cycle
                 Logx.progress("Создание плейлиста…");
@@ -176,8 +178,8 @@ public final class CollectorEngine {
             boolean refreshDue = online
                     && (manual || due(db, KV_NEXT_REFRESH));
             boolean validateDue = online
-                    && (manual || builtinAdded > 0 || hqRetry > 0 || reverify > 0
-                    || fedReverify > 0 || due(db, KV_NEXT_VALIDATE));
+                    && (manual || curatedReset > 0 || builtinAdded > 0 || hqRetry > 0
+                    || reverify > 0 || fedReverify > 0 || due(db, KV_NEXT_VALIDATE));
             boolean retryDue = online && (manual || due(db, KV_NEXT_RETRY));
             // The stored guide may stop covering the current time (an upgrade
             // from a build whose parse was cut short, or a guide without the
@@ -302,6 +304,135 @@ public final class CollectorEngine {
     private boolean due(SQLiteDatabase db, String key) {
         long next = KvDao.getLong(db, key, 0);
         return next <= 0 || System.currentTimeMillis() >= next;
+    }
+
+    /**
+     * Keeps the DB in sync with the editorial catalogue: flags the channels
+     * that belong to it, applies their shelf (so the statistics screen shows
+     * «Смотрим»/«НТВ» instead of the old categories), and when the registry
+     * itself changed after an APK update, re-queues those channels for a
+     * health check — otherwise a fresh install waits weeks behind thousands
+     * of unverified foreign feeds.
+     *
+     * @return number of channels queued for an immediate check
+     */
+    private int syncCurated(SQLiteDatabase db) {
+        CuratedCatalogue catalogue = CuratedCatalogue.load(context);
+        if (!catalogue.active()) {
+            return 0;
+        }
+        List<Object[]> mark = new ArrayList<Object[]>();
+        List<Long> clear = new ArrayList<Long>();
+        Cursor c = null;
+        try {
+            c = db.rawQuery("SELECT id,name,is_foreign,curated,ifnull(category,'')"
+                    + " FROM channels", null);
+            while (c.moveToNext()) {
+                long id = c.getLong(0);
+                String name = safeStr(c.getString(1));
+                int foreign = c.getInt(2);
+                int curated = c.getInt(3);
+                String current = safeStr(c.getString(4));
+                CuratedCatalogue.Entry entry = catalogue.match(name);
+                if (entry != null && foreign != 0
+                        && (Categories.RU_FEDERAL.equals(entry.category)
+                        || Categories.RU_KUBAN.equals(entry.category))) {
+                    entry = null;               // a foreign feed with a Russian name
+                }
+                if (entry == null) {
+                    if (curated != 0) {
+                        clear.add(Long.valueOf(id));
+                    }
+                } else if (curated == 0 || !entry.category.equals(current)) {
+                    mark.add(new Object[]{entry.category, Long.valueOf(id)});
+                }
+            }
+        } catch (Throwable t) {
+            Logx.w("engine", "Каталог: сверка не удалась: " + t.getClass().getSimpleName());
+            return 0;
+        } finally {
+            if (c != null) {
+                c.close();
+            }
+        }
+        if (!mark.isEmpty() || !clear.isEmpty()) {
+            db.beginTransaction();
+            try {
+                for (Long id : clear) {
+                    db.execSQL("UPDATE channels SET curated=0 WHERE id=?", new Object[]{id});
+                }
+                for (Object[] row : mark) {
+                    db.execSQL("UPDATE channels SET curated=1, category=? WHERE id=?", row);
+                }
+                db.setTransactionSuccessful();
+            } catch (Throwable t) {
+                Logx.w("engine", "Каталог: флаги не сохранены: " + t.getClass().getSimpleName());
+            } finally {
+                db.endTransaction();
+            }
+            Logx.i("engine", "Каталог: отмечено " + mark.size() + ", снято " + clear.size());
+        }
+        int reset = 0;
+        String signature = catalogue.signature();
+        if (!signature.equals(KvDao.get(db, "curated_sig", ""))) {
+            try {
+                reset = db.compileStatement("UPDATE channels SET last_check=0, fail_streak=0"
+                        + " WHERE curated=1").executeUpdateDelete();
+                KvDao.put(db, "curated_sig", signature);
+                Logx.i("engine", "Каталог обновлён — в проверку поставлено: " + reset);
+            } catch (Throwable t) {
+                Logx.w("engine", "Каталог: очередь не сброшена: " + t.getClass().getSimpleName());
+            }
+        }
+        int changed = mark.size() + clear.size();
+        // A channel can stay "available" from an old check while its preferred
+        // stream was deactivated or replaced by a dead mirror. The playlist
+        // joins the preferred stream, so such a channel silently disappears.
+        // Queue it again: the checker may reactivate a verified stream.
+        try {
+            int stuck = db.compileStatement("UPDATE channels SET last_check=0, fail_streak=0"
+                    + " WHERE curated=1 AND status=1 AND (preferred_stream_id=0 OR NOT EXISTS("
+                    + "SELECT 1 FROM streams s WHERE s.id=preferred_stream_id"
+                    + " AND s.status=1 AND s.active=1))").executeUpdateDelete();
+            if (stuck > 0) {
+                reset += stuck;
+                Logx.i("engine", "Каталог: без рабочего потока — в проверку: " + stuck);
+            }
+        } catch (Throwable t) {
+            Logx.w("engine", "Каталог: ремонт потоков: " + t.getClass().getSimpleName());
+        }
+        return reset + changed;
+    }
+
+    /**
+     * UI action «Проверить каналы каталога»: validates only the registry
+     * channels and rebuilds the playlist, so a new package becomes visible in
+     * one short pass instead of waiting for the general queue.
+     */
+    public void checkCuratedNow() {
+        if (!busy.compareAndSet(false, true)) {
+            Logx.w("engine", "Проверка уже идёт — запрос каталога пропущен");
+            return;
+        }
+        try {
+            SQLiteDatabase db = Db.get(context).getWritableDatabase();
+            syncCurated(db);
+            int queued = db.compileStatement("UPDATE channels SET last_check=0, fail_streak=0"
+                    + " WHERE curated=1 AND status<>1").executeUpdateDelete();
+            ServiceState.setPhase("curated");
+            Logx.progress("Проверка каналов каталога…");
+            ValidateResult vr = validate(db, Math.max(60, Math.min(300, queued + 20)), false);
+            generatePlaylist();
+            Logx.i("engine", "Каталог проверен: " + vr.checked + " каналов, доступно "
+                    + vr.available + " из " + ChannelDao.total(db));
+        } catch (Throwable t) {
+            Logx.e("engine", "Проверка каталога: " + t.getClass().getSimpleName());
+        } finally {
+            ServiceState.setPhase("");
+            Logx.progress("");
+            busy.set(false);
+            Scheduler.scheduleNext(context);
+        }
     }
 
     public void seedDefaults(SQLiteDatabase db) {

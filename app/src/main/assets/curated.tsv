@@ -62,13 +62,13 @@ smotrim	Смотрим 100% Факты		8
 ntv	НТВ Сериалы	НТВ Сериалы Следствие вели...	1
 ntv	НТВ Следствие вели		2
 ntv	НТВ Хит		3
-ntv	Пёс		4
-ntv	Балабол		5
-ntv	Шеф		6
-ntv	Невский	Nevskiy	7
-ntv	Скорая помощь	Skoraya pomoshch	8
-ntv	Первый отдел	Perviy otdel	9
-ntv	5 минут тишины		10
+ntv	Пёс	НТВ Сериалы Пёс	4
+ntv	Балабол	НТВ Сериалы Балабол	5
+ntv	Шеф	НТВ Сериалы Шеф	6
+ntv	Невский	Nevskiy|НТВ Сериалы Невский	7
+ntv	Скорая помощь	Skoraya pomoshch|НТВ Сериалы Скорая помощь	8
+ntv	Первый отдел	Perviy otdel|НТВ Сериалы Первый отдел	9
+ntv	5 минут тишины	НТВ Сериалы 5 минут тишины|НТВ Сериалы Пять минут тишины	10
 ntv	НТВ Право		11
 ntv	НТВ Стиль	NTV Style	12
 
@@ -85,9 +85,11 @@ music	Авторадио		9
 music	Новое Радио		10
 music	Русское Радио		11
 music	ХИТ FM		12
-music	FON TV		13
-music	ТНТ Music		14
-music	Bridge		15
+music	DanceHits 80	DanceHits80	13
+music	DanceHits 90	DanceHits90	14
+music	FON TV		15
+music	ТНТ Music		16
+music	Bridge		17
 
 # ---------------------------------------------------------------- детские
 kids	Cartoon Classics	Cartoon Classics (Russia)	1

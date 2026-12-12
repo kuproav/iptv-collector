@@ -8,7 +8,7 @@ import android.database.sqlite.SQLiteOpenHelper;
 public final class Db extends SQLiteOpenHelper {
 
     public static final String NAME = "iptv.db";
-    public static final int VERSION = 4;
+    public static final int VERSION = 5;
 
     private static volatile Db instance;
 
@@ -137,6 +137,15 @@ public final class Db extends SQLiteOpenHelper {
             // Real or guessed vertical resolution, used to prefer HD streams.
             try {
                 db.execSQL("ALTER TABLE streams ADD COLUMN height INTEGER NOT NULL DEFAULT 0");
+            } catch (Exception ignored) {
+            }
+        }
+        if (oldVersion < 5) {
+            // 0.7.4: channels of the editorial catalogue are checked first, so
+            // a fresh install shows the whole package in one pass instead of
+            // waiting weeks behind thousands of unverified foreign feeds.
+            try {
+                db.execSQL("ALTER TABLE channels ADD COLUMN curated INTEGER NOT NULL DEFAULT 0");
             } catch (Exception ignored) {
             }
         }

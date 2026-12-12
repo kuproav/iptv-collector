@@ -26,6 +26,8 @@ public final class Channel {
     public int slot;
     /** Order inside its category from the curated catalogue; 0 = unranked. */
     public int priority;
+    /** Member of the editorial catalogue: validated first. */
+    public int curated;
     /** Foreign channel placed into a domestic category (sport/docu), sorted last. */
     public int isForeign;
 

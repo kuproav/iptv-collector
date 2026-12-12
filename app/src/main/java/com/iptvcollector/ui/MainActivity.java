@@ -34,6 +34,7 @@ public class MainActivity extends Activity {
     public static final String EXTRA_INSTALL_UPDATE = "install_update";
 
     private TextView statusLabel;
+    private TextView tvVersion;
     private TextView tvTotal;
     private TextView tvAvailable;
     private TextView tvUnavailable;
@@ -90,6 +91,11 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
         statusLabel = (TextView) findViewById(R.id.status_label);
+        tvVersion = (TextView) findViewById(R.id.tv_version);
+        if (tvVersion != null) {
+            tvVersion.setText(getString(R.string.app_version,
+                    BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE));
+        }
         tvTotal = (TextView) findViewById(R.id.tv_total);
         tvAvailable = (TextView) findViewById(R.id.tv_available);
         tvUnavailable = (TextView) findViewById(R.id.tv_unavailable);
@@ -126,6 +132,13 @@ public class MainActivity extends Activity {
             public void onClick(View v) {
                 ServiceControl.updateNow(MainActivity.this);
                 Ui.toast(MainActivity.this, getString(R.string.update_started));
+            }
+        });
+        findViewById(R.id.btn_check_curated).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                ServiceControl.checkCurated(MainActivity.this);
+                Ui.toast(MainActivity.this, getString(R.string.check_curated_started));
             }
         });
         findViewById(R.id.btn_stats).setOnClickListener(new View.OnClickListener() {
