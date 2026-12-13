@@ -15,6 +15,7 @@ public final class ServiceControl {
 
     public static void start(Context c) {
         Config.setEnabled(c, true);
+        NetworkJob.ensure(c);
         try {
             Intent i = new Intent(c, CollectorService.class);
             i.setAction(CollectorService.ACTION_START);
@@ -27,6 +28,7 @@ public final class ServiceControl {
 
     public static void stop(Context c) {
         Config.setEnabled(c, false);
+        NetworkJob.cancel(c);
         try {
             Intent i = new Intent(c, CollectorService.class);
             i.setAction(CollectorService.ACTION_STOP);

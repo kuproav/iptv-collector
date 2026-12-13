@@ -128,7 +128,9 @@ public class LocalHttpServerTest {
     }
 
     @Test
-    public void returns503WhenPlaylistNotReady() throws Exception {
+    public void servesEmptyPlaylistBeforeTheFirstImport() throws Exception {
+        // A cold boot opens DRM Play before the collector has written the file.
+        // 503 made the player report a missing playlist; an empty M3U is valid.
         LocalHttpServer other = new LocalHttpServer(freePort(), new LocalHttpServer.Resources() {
             @Override
             public File playlistFile() {
@@ -137,7 +139,7 @@ public class LocalHttpServerTest {
 
             @Override
             public File epgFile() {
-                return new File(dir, "missing.m3u");
+                return new File(dir, "missing.xml");
             }
 
             @Override
@@ -153,7 +155,11 @@ public class LocalHttpServerTest {
         other.start();
         try {
             Response r = request(other.getPort(), "GET /playlist.m3u HTTP/1.1\r\n\r\n");
-            assertEquals(503, r.status);
+            assertEquals(200, r.status);
+            assertEquals("#EXTM3U\n", new String(r.body, "UTF-8"));
+            Response e = request(other.getPort(), "GET /epg.xml HTTP/1.1\r\n\r\n");
+            assertEquals(200, e.status);
+            assertTrue(new String(e.body, "UTF-8").contains("<tv"));
         } finally {
             other.stop();
         }

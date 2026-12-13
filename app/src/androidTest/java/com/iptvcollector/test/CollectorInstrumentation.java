@@ -11,6 +11,7 @@ import com.iptvcollector.core.StatusJson;
 import com.iptvcollector.db.Channel;
 import com.iptvcollector.db.ChannelDao;
 import com.iptvcollector.db.Db;
+import com.iptvcollector.db.SourceCleanup;
 import com.iptvcollector.db.StreamDao;
 import com.iptvcollector.httpserver.LocalHttpServer;
 import com.iptvcollector.m3u.M3uEntry;
@@ -58,6 +59,8 @@ public class CollectorInstrumentation extends Instrumentation {
         try {
             parserTest();
             databaseTest();
+            freshDatabaseTest();
+            sourceCleanupTest();
             httpServerTest();
             atomicFilesTest();
             netTest();
@@ -105,15 +108,16 @@ public class CollectorInstrumentation extends Instrumentation {
                 SQLiteDatabase db = Db.get(ctx).getWritableDatabase();
                 long now = System.currentTimeMillis();
                 String tvg = "test.iptvcollector." + now;
+                String title = "Тестовый канал " + now;
                 String urlA = "http://example.com/test-" + now + "-a.m3u8";
                 String urlB = "http://example.com/test-" + now + "-b.m3u8";
                 ChannelDao.Session session = new ChannelDao.Session(db);
+                M3uEntry entryA = new M3uEntry(title, tvg, "Тест", urlA);
+                M3uEntry entryB = new M3uEntry(title, tvg, "Тест", urlB);
                 db.beginTransaction();
                 try {
-                    require(session.upsert(new M3uEntry("Тестовый канал", tvg, "Тест", urlA),
-                            0, "test", now), "first upsert rejected");
-                    require(session.upsert(new M3uEntry("Тестовый канал 2", tvg, "Тест", urlB),
-                            0, "test", now), "second upsert rejected");
+                    require(session.upsert(entryA, 0, "test", now), "first upsert rejected");
+                    require(session.upsert(entryB, 0, "test", now), "second upsert rejected");
                     db.setTransactionSuccessful();
                 } finally {
                     db.endTransaction();
@@ -127,7 +131,7 @@ public class CollectorInstrumentation extends Instrumentation {
                 long channelId = 0;
                 long preferred = 0;
                 Cursor c = db.rawQuery("SELECT id,preferred_stream_id FROM channels"
-                        + " WHERE dedup_key=?", new String[]{"id:" + tvg});
+                        + " WHERE dedup_key=?", new String[]{ChannelDao.dedupKey(entryA)});
                 try {
                     require(c.moveToFirst(), "channel row missing");
                     channelId = c.getLong(0);
@@ -137,7 +141,8 @@ public class CollectorInstrumentation extends Instrumentation {
                 }
                 require(preferred > 0, "preferred stream not set");
 
-                StreamDao.recordOk(db, preferred, 120, "application/vnd.apple.mpegurl", true, now);
+                StreamDao.recordOk(db, preferred, 120, "application/vnd.apple.mpegurl", true, 1080,
+                        now);
                 ChannelDao.afterCheck(db, channelId, now, true, preferred, 0,
                         ChannelDao.STATUS_OK);
                 List<Channel> rows = ChannelDao.playlistRows(db, 5000, false);
@@ -161,8 +166,148 @@ public class CollectorInstrumentation extends Instrumentation {
         });
     }
 
-    private void httpServerTest() {
-        check("http: GET/HEAD/Range/404 on device", new Body() {
+    /**
+     * The 0.8.0 release shipped an onCreate() that created the channels table
+     * without the "curated" column; every catalogue query then failed with
+     * "no such column" and a clean install produced an empty playlist. This
+     * test builds a database from scratch and runs the exact statement that
+     * used to throw.
+     */
+    private void freshDatabaseTest() {
+        check("db: clean install has the curated column", new Body() {
+            @Override
+            public void run() throws Exception {
+                Context ctx = getTargetContext();
+                String name = "fresh-test.db";
+                File file = ctx.getDatabasePath(name);
+                deleteDatabaseFiles(file);
+                Db fresh = Db.open(ctx, name);
+                try {
+                    SQLiteDatabase db = fresh.getWritableDatabase();
+                    require(db.getVersion() == Db.VERSION, "version=" + db.getVersion());
+                    java.util.Set<String> columns = new java.util.HashSet<String>();
+                    Cursor c = db.rawQuery("PRAGMA table_info(channels)", null);
+                    try {
+                        while (c.moveToNext()) {
+                            columns.add(c.getString(1));
+                        }
+                    } finally {
+                        c.close();
+                    }
+                    for (String col : new String[]{"curated", "slot", "is_foreign",
+                            "tvg_id_base", "tvg_name", "pinned"}) {
+                        require(columns.contains(col), "missing column " + col);
+                    }
+                    Cursor q = db.rawQuery("SELECT id,name,is_foreign,curated,"
+                            + "ifnull(category,''),ifnull(tvg_id_base,'') FROM channels", null);
+                    q.close();
+                } finally {
+                    fresh.close();
+                }
+                deleteDatabaseFiles(file);
+            }
+        });
+    }
+
+    /**
+     * Turning a source off used to leave its channels and streams in the
+     * database: 10 000 rows of the world index kept slowing every check.
+     * Curated channels are never removed, even when their only stream comes
+     * from the source that was switched off.
+     */
+    private void sourceCleanupTest() {
+        check("db: disabled-source cleanup keeps the catalogue", new Body() {
+            @Override
+            public void run() throws Exception {
+                Context ctx = getTargetContext();
+                String name = "cleanup-test.db";
+                File file = ctx.getDatabasePath(name);
+                deleteDatabaseFiles(file);
+                Db fresh = Db.open(ctx, name);
+                try {
+                    SQLiteDatabase db = fresh.getWritableDatabase();
+                    long now = System.currentTimeMillis();
+                    db.execSQL("INSERT INTO sources(url,kind,name,enabled) VALUES(?,?,?,0)",
+                            new Object[]{"test://off-" + now, "m3u", "off"});
+                    long sourceId = lastId(db, "SELECT id FROM sources ORDER BY id DESC LIMIT 1");
+                    require(sourceId > 0, "source id");
+                    long junk = insertChannel(db, "junk-" + now, "Тестовый мусор", 0);
+                    insertStream(db, junk, sourceId, "http://junk.example/1.m3u8");
+                    long kept = insertChannel(db, "keep-" + now, "Тестовый каталог", 1);
+                    insertStream(db, kept, sourceId, "http://keep.example/1.m3u8");
+                    long live = insertChannel(db, "live-" + now, "Живой канал", 0);
+                    insertStream(db, live, 0, "http://live.example/1.m3u8");
+
+                    int removed = SourceCleanup.purgeDisabled(db);
+                    require(removed >= 1, "removed=" + removed);
+                    require(!exists(db, "channels", junk), "junk channel kept");
+                    require(exists(db, "channels", kept), "curated channel removed");
+                    require(countStreams(db, kept) == 1, "curated stream removed");
+                    require(exists(db, "channels", live), "source-less channel removed");
+                } finally {
+                    fresh.close();
+                }
+                deleteDatabaseFiles(file);
+            }
+        });
+    }
+
+    private static long insertChannel(SQLiteDatabase db, String key, String title, int curated) {
+        db.execSQL("INSERT INTO channels(dedup_key,name,category,status,curated,created,updated)"
+                + " VALUES(?,?,'other',0,?,?,?)",
+                new Object[]{key, title, Integer.valueOf(curated), Long.valueOf(0),
+                        Long.valueOf(0)});
+        return lastId(db, "SELECT id FROM channels ORDER BY id DESC LIMIT 1");
+    }
+
+    private static void insertStream(SQLiteDatabase db, long channelId, long sourceId,
+                                     String url) {
+        db.execSQL("INSERT INTO streams(channel_id,source_id,url,url_key)"
+                + " VALUES(?,?,?,?)",
+                new Object[]{Long.valueOf(channelId), Long.valueOf(sourceId), url,
+                        url + "#" + channelId});
+    }
+
+    private static long lastId(SQLiteDatabase db, String sql) {
+        Cursor c = db.rawQuery(sql, null);
+        try {
+            return c.moveToFirst() ? c.getLong(0) : 0;
+        } finally {
+            c.close();
+        }
+    }
+
+    private static boolean exists(SQLiteDatabase db, String table, long id) {
+        Cursor c = db.rawQuery("SELECT 1 FROM " + table + " WHERE id=?",
+                new String[]{String.valueOf(id)});
+        try {
+            return c.moveToFirst();
+        } finally {
+            c.close();
+        }
+    }
+
+    private static int countStreams(SQLiteDatabase db, long channelId) {
+        Cursor c = db.rawQuery("SELECT COUNT(*) FROM streams WHERE channel_id=?",
+                new String[]{String.valueOf(channelId)});
+        try {
+            return c.moveToFirst() ? c.getInt(0) : 0;
+        } finally {
+            c.close();
+        }
+    }
+
+    private static void deleteDatabaseFiles(File dbFile) {
+        if (dbFile == null) {
+            return;
+        }
+        dbFile.delete();
+        new File(dbFile.getPath() + "-journal").delete();
+        new File(dbFile.getPath() + "-wal").delete();
+        new File(dbFile.getPath() + "-shm").delete();
+    }
+
+    private void httpServerTest() {        check("http: GET/HEAD/Range/404 on device", new Body() {
             @Override
             public void run() throws Exception {
                 Context ctx = getTargetContext();
@@ -184,6 +329,11 @@ public class CollectorInstrumentation extends Instrumentation {
                             @Override
                             public File epgFile() {
                                 return epg;
+                            }
+
+                            @Override
+                            public File logoFile(String key, String name) {
+                                return null;
                             }
 
                             @Override

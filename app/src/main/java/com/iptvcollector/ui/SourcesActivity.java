@@ -16,6 +16,7 @@ import com.iptvcollector.R;
 import com.iptvcollector.core.ServiceControl;
 import com.iptvcollector.db.Db;
 import com.iptvcollector.db.Source;
+import com.iptvcollector.db.SourceCleanup;
 import com.iptvcollector.db.SourceDao;
 import com.iptvcollector.util.Text;
 import com.iptvcollector.util.Urls;
@@ -116,6 +117,8 @@ public class SourcesActivity extends Activity {
                                     SQLiteDatabase db = Db.get(SourcesActivity.this)
                                             .getWritableDatabase();
                                     SourceDao.setEnabled(db, s.id, !s.enabled);
+                                    SourceCleanup.markDirty(db);
+                                    ServiceControl.tick(SourcesActivity.this);
                                     reload();
                                 }
                             });
@@ -136,6 +139,8 @@ public class SourcesActivity extends Activity {
                                                             SourcesActivity.this)
                                                             .getWritableDatabase();
                                                     SourceDao.delete(db, s.id, true);
+                                                    SourceCleanup.markDirty(db);
+                                                    ServiceControl.tick(SourcesActivity.this);
                                                     reload();
                                                 }
                                             });

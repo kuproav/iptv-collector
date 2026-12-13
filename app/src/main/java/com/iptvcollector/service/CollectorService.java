@@ -8,6 +8,10 @@ import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
 import android.database.sqlite.SQLiteDatabase;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
+import android.net.NetworkRequest;
 import android.os.Build;
 import android.os.IBinder;
 import android.os.PowerManager;
@@ -18,10 +22,12 @@ import com.iptvcollector.core.CollectorEngine;
 import com.iptvcollector.core.Config;
 import com.iptvcollector.core.LogoStore;
 import com.iptvcollector.core.Logx;
+import com.iptvcollector.core.NetworkJob;
 import com.iptvcollector.core.PlaylistFiles;
 import com.iptvcollector.core.PlaylistGenerator;
 import com.iptvcollector.core.RemoteDpad;
 import com.iptvcollector.core.Scheduler;
+import com.iptvcollector.core.ServiceControl;
 import com.iptvcollector.core.ServiceState;
 import com.iptvcollector.core.StatusJson;
 import com.iptvcollector.core.UpdateChecker;
@@ -60,6 +66,8 @@ public class CollectorService extends Service {
     private PowerManager.WakeLock wakeLock;
     private CollectorEngine engine;
     private volatile boolean foregroundStarted;
+    private ConnectivityManager.NetworkCallback networkCallback;
+    private volatile long lastNetworkUp;
 
     @Override
     public void onCreate() {
@@ -77,7 +85,11 @@ public class CollectorService extends Service {
             }
         });
         engine = new CollectorEngine(this);
+        // The HTTP server comes before any import: the player may already be
+        // opening /playlist.m3u while the first source refresh is running.
         ensureHttpServer();
+        NetworkJob.ensure(this);
+        registerNetworkCallback();
         ensureRemoteDpad();
         UpdateChecker.ensure(this);
         Logx.i("service", "Служба запущена");
@@ -146,15 +158,90 @@ public class CollectorService extends Service {
     private String summaryText() {
         try {
             SQLiteDatabase db = Db.get(this).getReadableDatabase();
-            int available = ChannelDao.countByStatus(db, ChannelDao.STATUS_OK);
+            int curatedOk = ChannelDao.countCuratedByStatus(db, ChannelDao.STATUS_OK);
             long last = com.iptvcollector.db.KvDao.getLong(db,
                     PlaylistGenerator.KV_LAST_TIME, 0);
             String when = last > 0
                     ? new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date(last))
                     : "—";
-            return "Доступно каналов: " + available + " • плейлист " + when;
+            return "Каталог: " + curatedOk + " доступно • плейлист " + when;
         } catch (Throwable t) {
             return "Работает";
+        }
+    }
+
+    // ---------------------------------------------------------------- network
+
+    /**
+     * The manifest receiver for {@code CONNECTIVITY_CHANGE} is never called on
+     * API 26+: implicit broadcasts are not delivered to apps targeting 34. A
+     * runtime callback replaces it, so a box that boots before Wi-Fi is up
+     * still runs its first pass as soon as the network validates.
+     */
+    private void registerNetworkCallback() {
+        try {
+            ConnectivityManager cm = (ConnectivityManager) getSystemService(
+                    Context.CONNECTIVITY_SERVICE);
+            if (cm == null || networkCallback != null) {
+                return;
+            }
+            networkCallback = new ConnectivityManager.NetworkCallback() {
+                @Override
+                public void onAvailable(Network network) {
+                    onNetworkUp();
+                }
+
+                @Override
+                public void onCapabilitiesChanged(Network network, NetworkCapabilities caps) {
+                    if (caps != null
+                            && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) {
+                        onNetworkUp();
+                    }
+                }
+            };
+            if (Build.VERSION.SDK_INT >= 24) {
+                cm.registerDefaultNetworkCallback(networkCallback);
+            } else {
+                cm.registerNetworkCallback(new NetworkRequest.Builder()
+                        .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                        .build(), networkCallback);
+            }
+            Logx.i("net", "Слежение за сетью включено");
+        } catch (Throwable t) {
+            networkCallback = null;
+            Logx.w("net", "Слежение за сетью не включено: " + t.getClass().getSimpleName());
+        }
+    }
+
+    private void unregisterNetworkCallback() {
+        ConnectivityManager.NetworkCallback cb = networkCallback;
+        networkCallback = null;
+        if (cb == null) {
+            return;
+        }
+        try {
+            ConnectivityManager cm = (ConnectivityManager) getSystemService(
+                    Context.CONNECTIVITY_SERVICE);
+            if (cm != null) {
+                cm.unregisterNetworkCallback(cb);
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** Network validated: catch up with the schedule, at most once a minute. */
+    private void onNetworkUp() {
+        long now = System.currentTimeMillis();
+        if (now - lastNetworkUp < 60_000L) {
+            return;
+        }
+        lastNetworkUp = now;
+        Logx.i("net", "Сеть доступна — проверяю расписание");
+        try {
+            ServiceControl.tick(this);
+        } catch (Throwable t) {
+            Logx.w("net", "Проверка после появления сети не запущена: "
+                    + t.getClass().getSimpleName());
         }
     }
 
@@ -365,6 +452,7 @@ public class CollectorService extends Service {
         ServiceState.setRunning(false);
         ServiceState.setPhase("");
         releaseWakeLock();
+        unregisterNetworkCallback();
         if (httpServer != null) {
             httpServer.stop();
             httpServer = null;

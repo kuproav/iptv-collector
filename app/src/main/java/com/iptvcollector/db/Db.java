@@ -8,7 +8,7 @@ import android.database.sqlite.SQLiteOpenHelper;
 public final class Db extends SQLiteOpenHelper {
 
     public static final String NAME = "iptv.db";
-    public static final int VERSION = 5;
+    public static final int VERSION = 6;
 
     private static volatile Db instance;
 
@@ -16,15 +16,25 @@ public final class Db extends SQLiteOpenHelper {
         if (instance == null) {
             synchronized (Db.class) {
                 if (instance == null) {
-                    instance = new Db(context.getApplicationContext());
+                    instance = new Db(context.getApplicationContext(), NAME);
                 }
             }
         }
         return instance;
     }
 
-    private Db(Context context) {
-        super(context, NAME, null, VERSION);
+    /**
+     * Opens the same schema under another file name. Only the on-device test
+     * suite uses it: it creates a database from scratch and checks that
+     * {@link #onCreate} produces every column the code reads. A fresh install
+     * that misses a column is exactly how 0.8.0 shipped a broken playlist.
+     */
+    public static Db open(Context context, String name) {
+        return new Db(context.getApplicationContext(), name);
+    }
+
+    private Db(Context context, String name) {
+        super(context, name, null, VERSION);
     }
 
     @Override
@@ -78,7 +88,8 @@ public final class Db extends SQLiteOpenHelper {
                 + "source_id INTEGER NOT NULL DEFAULT 0,"
                 + "pinned INTEGER NOT NULL DEFAULT 0,"
                 + "slot INTEGER NOT NULL DEFAULT 0,"
-                + "is_foreign INTEGER NOT NULL DEFAULT 0)");
+                + "is_foreign INTEGER NOT NULL DEFAULT 0,"
+                + "curated INTEGER NOT NULL DEFAULT 0)");
 
         db.execSQL("CREATE TABLE streams ("
                 + "id INTEGER PRIMARY KEY AUTOINCREMENT,"
@@ -144,6 +155,18 @@ public final class Db extends SQLiteOpenHelper {
             // 0.7.4: channels of the editorial catalogue are checked first, so
             // a fresh install shows the whole package in one pass instead of
             // waiting weeks behind thousands of unverified foreign feeds.
+            try {
+                db.execSQL("ALTER TABLE channels ADD COLUMN curated INTEGER NOT NULL DEFAULT 0");
+            } catch (Exception ignored) {
+            }
+        }
+        if (oldVersion < 6) {
+            // 0.8.1: onCreate() forgot this column, so a clean install of 0.8.0
+            // created a database whose every catalogue query failed with
+            // "no such column: curated" and the playlist stayed empty. The
+            // statement is repeated here for the databases that were created by
+            // that build (user_version 5, no column) and for the ones that
+            // already have it (the exception is the duplicate-column error).
             try {
                 db.execSQL("ALTER TABLE channels ADD COLUMN curated INTEGER NOT NULL DEFAULT 0");
             } catch (Exception ignored) {

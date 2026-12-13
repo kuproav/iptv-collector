@@ -244,12 +244,29 @@ public final class LocalHttpServer {
             return;
         }
         if ("/playlist.m3u".equals(path) || "/playlist.m3u8".equals(path)) {
-            serveFile(resources.playlistFile(), "audio/x-mpegurl; charset=utf-8",
+            File file = resources.playlistFile();
+            if (file == null || !file.exists() || file.length() <= 0) {
+                // DRM Play opens at cold boot before the first import finishes.
+                // A 503 makes the player report "no playlist" and it may keep
+                // that state until the user re-imports; an empty M3U is valid,
+                // so the player simply shows nothing and refreshes later.
+                writeSimple(out, 200, "audio/x-mpegurl; charset=utf-8",
+                        "#EXTM3U\n", head);
+                return;
+            }
+            serveFile(file, "audio/x-mpegurl; charset=utf-8",
                     rangeHeader, head, out);
             return;
         }
         if ("/epg.xml".equals(path) || "/guide.xml".equals(path)) {
-            serveFile(resources.epgFile(), "application/xml; charset=utf-8",
+            File file = resources.epgFile();
+            if (file == null || !file.exists() || file.length() <= 0) {
+                writeSimple(out, 200, "application/xml; charset=utf-8",
+                        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+                                + "<tv generator-info-name=\"IPTV Collector\"></tv>\n", head);
+                return;
+            }
+            serveFile(file, "application/xml; charset=utf-8",
                     rangeHeader, head, out);
             return;
         }

@@ -62,24 +62,18 @@ public class StatsActivity extends Activity {
 
     private String buildReport(Stats s) {
         StringBuilder sb = new StringBuilder(2048);
-        sb.append("Всего каналов:        ").append(s.total).append('\n');
-        sb.append("Доступно сейчас:      ").append(s.available).append('\n');
-        sb.append("Недоступно:           ").append(s.unavailable).append('\n');
-        sb.append("Ещё не проверено:     ").append(s.unknown).append('\n');
-        sb.append("Ссылок на потоки:     ").append(s.streams).append(" (рабочих ")
-                .append(s.streamsOk).append(")\n");
-        sb.append('\n');
-        sb.append("Источники:            ").append(s.sourcesEnabled).append(" из ")
-                .append(s.sourcesTotal).append(" включено\n");
-        sb.append("Обновление списка:    ").append(Ui.time(s.lastSourceUpdate)).append('\n');
-        sb.append("Проверка каналов:     ").append(Ui.time(s.lastValidation)).append('\n');
+        sb.append("Каталог:              ").append(s.curatedAvailable).append(" доступно из ")
+                .append(s.curatedTotal).append(" (в базе ")
+                .append(s.curatedKnown).append(")\n");
         sb.append("Плейлист:             ").append(s.playlistCount).append(" каналов, ")
                 .append(Ui.time(s.lastPlaylistTime)).append('\n');
+        sb.append("Обновление списка:    ").append(Ui.time(s.lastSourceUpdate)).append('\n');
+        sb.append("Проверка каналов:     ").append(Ui.time(s.lastValidation)).append('\n');
         sb.append("Телепрограмма:        ").append(s.epgExists
                 ? s.epgProgrammes + " передач, " + Ui.time(s.epgTime) : "нет");
-        sb.append("\n\nПо категориям (доступно / всего):\n");
+        sb.append("\n\nПо категориям каталога (доступно / всего):\n");
         for (Categories.Def def : Categories.all()) {
-            int[] v = s.byCategory.get(def.key);
+            int[] v = s.byCategoryCurated.get(def.key);
             int total = v == null ? 0 : v[0];
             int ok = v == null ? 0 : v[1];
             if (total == 0) {
@@ -88,8 +82,17 @@ public class StatsActivity extends Activity {
             sb.append("  ").append(pad(def.title, 34)).append(ok).append(" / ").append(total)
                     .append('\n');
         }
+        sb.append("\nВся база (диагностика):\n");
+        sb.append("  Всего каналов:      ").append(s.total).append('\n');
+        sb.append("  Доступно сейчас:    ").append(s.available).append('\n');
+        sb.append("  Недоступно:         ").append(s.unavailable).append('\n');
+        sb.append("  Ещё не проверено:   ").append(s.unknown).append('\n');
+        sb.append("  Ссылок на потоки:   ").append(s.streams).append(" (рабочих ")
+                .append(s.streamsOk).append(")\n");
+        sb.append("  Источники:          ").append(s.sourcesEnabled).append(" из ")
+                .append(s.sourcesTotal).append(" включено\n");
         boolean any = false;
-        for (Map.Entry<String, int[]> e : s.byCategory.entrySet()) {
+        for (Map.Entry<String, int[]> e : s.byCategoryCurated.entrySet()) {
             if (!Categories.isKnown(e.getKey())) {
                 any = true;
             }

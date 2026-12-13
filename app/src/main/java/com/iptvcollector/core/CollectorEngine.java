@@ -13,6 +13,7 @@ import com.iptvcollector.db.ChannelDao;
 import com.iptvcollector.db.Db;
 import com.iptvcollector.db.KvDao;
 import com.iptvcollector.db.Source;
+import com.iptvcollector.db.SourceCleanup;
 import com.iptvcollector.db.SourceDao;
 import com.iptvcollector.db.Stream;
 import com.iptvcollector.db.StreamDao;
@@ -120,6 +121,7 @@ public final class CollectorEngine {
             migrateSourcesV2(db);
             migrateSourcesV3(db);
             migrateSourcesV4(db);
+            int cleanedSources = migrateSourcesV5Cleanup(db);
             migrateSourcesDrmV1(db);
             migrateTimeShiftV1(db);
             int ts2 = migrateTimeShiftV2(db);
@@ -141,7 +143,8 @@ public final class CollectorEngine {
             int logosFixed = fixBlockedLogos(db);
             Config.migrateEpgSources(context);
             if (recategorized + fixed + purged + cleaned + refreshed + fedFixed + hqRetry
-                    + logosFixed + ts2 + streamKeys + identity + empties + curatedReset > 0) {
+                    + logosFixed + ts2 + streamKeys + identity + empties + curatedReset
+                    + cleanedSources > 0) {
                 // the visible playlist must reflect the new categories even
                 // when no scheduled task is due in this cycle
                 Logx.progress("Создание плейлиста…");
@@ -187,10 +190,21 @@ public final class CollectorEngine {
             // hour so a dead address cannot keep pulling tens of megabytes.
             boolean epgStale = Config.epgEnabled(context)
                     && KvDao.getLong(db, EpgManager.KV_EPG_UNTIL, 0) < now;
+            // A rebuilt database has no guide file at all, while KV_EPG_UNTIL
+            // may still hold a value from before the rebuild. The stored
+            // "stale" test then says the guide is fine and the household waits
+            // for the daily schedule with "нет данных" on every channel. A
+            // missing file always forces a refresh; the ten-minute guard keeps
+            // a dead address from being hammered.
+            boolean epgMissing = Config.epgEnabled(context)
+                    && PlaylistFiles.epg(context).length() == 0;
             long epgAttempt = KvDao.getLong(db, EpgManager.KV_EPG_ATTEMPT, 0);
-            boolean epgDue = online && Config.epgEnabled(context) && (epgStale
+            boolean epgDue = online && Config.epgEnabled(context)
+                    && (epgMissing
+                    ? (epgAttempt == 0 || now - epgAttempt > 10 * 60_000L)
+                    : (epgStale
                     ? (epgAttempt == 0 || now - epgAttempt > 2 * 3600_000L)
-                    : (manual || due(db, KV_NEXT_EPG)));
+                    : (manual || due(db, KV_NEXT_EPG))));
             if (!refreshDue && !validateDue && !retryDue && !epgDue) {
                 return;
             }
@@ -217,6 +231,12 @@ public final class CollectorEngine {
                         + Config.refreshHours(context) * 3600_000L);
                 KvDao.putLong(db, KV_LAST_SOURCE_REFRESH, System.currentTimeMillis());
                 changed = true;
+                // An import creates new rows after the pass above has already
+                // flagged the old ones. Marking them now means the validation
+                // slice that follows checks the catalogue instead of whatever
+                // thousands of junk rows happened to be due first — that is
+                // what made a clean install show an empty playlist for hours.
+                curatedReset += syncCurated(db);
             }
 
             ServiceState.setPhase("validate");
@@ -262,7 +282,7 @@ public final class CollectorEngine {
 
             if (Config.epgEnabled(context) && epgDue) {
                 ServiceState.setPhase("epg");
-                boolean epgOk = new EpgManager(context).refresh(manual || epgStale);
+                boolean epgOk = new EpgManager(context).refresh(manual || epgStale || epgMissing);
                 KvDao.putLong(db, KV_NEXT_EPG, System.currentTimeMillis()
                         + Config.epgHours(context) * 3600_000L);
                 if (epgOk) {
@@ -287,9 +307,11 @@ public final class CollectorEngine {
                 Config.setInitialized(context, true);
             }
             Logx.i("engine", "Цикл завершён за "
-                    + ((System.currentTimeMillis() - started) / 1000) + " с; доступно "
-                    + ChannelDao.countByStatus(db, ChannelDao.STATUS_OK) + " из "
-                    + ChannelDao.total(db));
+                    + ((System.currentTimeMillis() - started) / 1000) + " с; каталог "
+                    + ChannelDao.countCuratedByStatus(db, ChannelDao.STATUS_OK) + " из "
+                    + CuratedCatalogue.load(context).size() + " (в базе "
+                    + ChannelDao.total(db) + ", из них доступно "
+                    + ChannelDao.countByStatus(db, ChannelDao.STATUS_OK) + ")");
         } catch (Throwable t) {
             Logx.e("engine", "Ошибка цикла: " + t.getClass().getSimpleName() + ": "
                     + Text.oneLine(String.valueOf(t.getMessage()), 160));
@@ -325,16 +347,21 @@ public final class CollectorEngine {
         List<Long> clear = new ArrayList<Long>();
         Cursor c = null;
         try {
-            c = db.rawQuery("SELECT id,name,is_foreign,curated,ifnull(category,'')"
-                    + " FROM channels", null);
+            c = db.rawQuery("SELECT id,name,is_foreign,curated,ifnull(category,''),"
+                    + "ifnull(tvg_id_base,'') FROM channels", null);
             while (c.moveToNext()) {
                 long id = c.getLong(0);
                 String name = safeStr(c.getString(1));
                 int foreign = c.getInt(2);
                 int curated = c.getInt(3);
                 String current = safeStr(c.getString(4));
-                CuratedCatalogue.Entry entry = catalogue.match(name);
-                if (entry != null && foreign != 0
+                String tvgBase = safeStr(c.getString(5));
+                // The title is not enough: iptv-org names the channel in Latin
+                // ("Channel One (Russia)", "STS (576p)") while the registry
+                // says "Первый канал" and "СТС". The tvg-id survives both
+                // spellings, so it is the second key.
+                CuratedCatalogue.Entry entry = catalogue.match(name, tvgBase);
+                if (entry != null && (foreign != 0 || Federal.isForeignCountry(tvgBase))
                         && (Categories.RU_FEDERAL.equals(entry.category)
                         || Categories.RU_KUBAN.equals(entry.category))) {
                     entry = null;               // a foreign feed with a Russian name
@@ -424,7 +451,8 @@ public final class CollectorEngine {
             ValidateResult vr = validate(db, Math.max(60, Math.min(300, queued + 20)), false);
             generatePlaylist();
             Logx.i("engine", "Каталог проверен: " + vr.checked + " каналов, доступно "
-                    + vr.available + " из " + ChannelDao.total(db));
+                    + ChannelDao.countCuratedByStatus(db, ChannelDao.STATUS_OK) + " из "
+                    + CuratedCatalogue.load(context).size());
         } catch (Throwable t) {
             Logx.e("engine", "Проверка каталога: " + t.getClass().getSimpleName());
         } finally {
@@ -1009,14 +1037,44 @@ public final class CollectorEngine {
     }
 
     /**
+     * 0.8.1: removes what the disabled sources left behind. The 0.7.0 step only
+     * flipped {@code sources.enabled}, so the 10 000 channels of the world
+     * index and their 11 300 streams stayed in the database, slowed every
+     * health pass and inflated the counters. Runs once after the upgrade and
+     * again whenever the sources screen disables or deletes a source.
+     */
+    private int migrateSourcesV5Cleanup(SQLiteDatabase db) {
+        boolean firstRun = KvDao.get(db, "sources_v5", "").isEmpty();
+        if (!firstRun && !SourceCleanup.isDirty(db)) {
+            return 0;
+        }
+        try {
+            int removed = SourceCleanup.purgeDisabled(db);
+            SourceCleanup.clearDirty(db);
+            KvDao.put(db, "sources_v5", "1");
+            if (firstRun) {
+                Logx.i("sources", "Шаг 0.8.1: убраны каналы отключённых источников ("
+                        + removed + ")");
+            }
+            return removed;
+        } catch (Throwable t) {
+            Logx.w("sources", "Чистка источников: " + t.getClass().getSimpleName());
+            return 0;
+        }
+    }
+
+    /**
      * Removes channels that have no stream at all: an import created the row
      * but its URL already belonged to another channel, so the row can never be
-     * played or checked. Pinned channels are kept.
+     * played or checked. Pinned channels are kept, and so are the catalogue
+     * channels: a curated channel without a live mirror must stay in the
+     * database, otherwise it can never come back when a source finds one.
      */
     private int purgeEmptyChannels(SQLiteDatabase db) {
         int removed = 0;
         try {
-            SQLiteStatement st = db.compileStatement("DELETE FROM channels WHERE pinned=0"
+            SQLiteStatement st = db.compileStatement("DELETE FROM channels"
+                    + " WHERE pinned=0 AND curated=0"
                     + " AND NOT EXISTS(SELECT 1 FROM streams s WHERE s.channel_id=channels.id)");
             removed = st.executeUpdateDelete();
         } catch (Throwable t) {

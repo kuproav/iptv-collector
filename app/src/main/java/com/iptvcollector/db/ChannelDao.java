@@ -665,6 +665,40 @@ public final class ChannelDao {
         return scalar(db, "SELECT COUNT(*) FROM channels WHERE status=" + status);
     }
 
+    /**
+     * Health of the editorial catalogue only. The main screen used to show the
+     * all-database numbers ("доступно 342" next to a 108-channel playlist)
+     * because a few thousand junk rows were still counted. These counters are
+     * what the household actually sees.
+     */
+    public static int countCuratedByStatus(SQLiteDatabase db, int status) {
+        return scalar(db, "SELECT COUNT(*) FROM channels WHERE curated=1 AND status=" + status);
+    }
+
+    /** @return channels currently flagged as belonging to the catalogue. */
+    public static int countCurated(SQLiteDatabase db) {
+        return scalar(db, "SELECT COUNT(*) FROM channels WHERE curated=1");
+    }
+
+    /** Category totals for the catalogue channels only. */
+    public static Map<String, int[]> categoryStatsCurated(SQLiteDatabase db) {
+        Map<String, int[]> out = new LinkedHashMap<String, int[]>();
+        Cursor c = null;
+        try {
+            c = db.rawQuery("SELECT category, COUNT(*), SUM(CASE WHEN status=1 THEN 1 ELSE 0 END)"
+                    + " FROM channels WHERE curated=1 GROUP BY category", null);
+            while (c.moveToNext()) {
+                out.put(safe(c.getString(0)), new int[]{c.getInt(1), c.getInt(2)});
+            }
+        } catch (Exception ignored) {
+        } finally {
+            if (c != null) {
+                c.close();
+            }
+        }
+        return out;
+    }
+
     public static Map<String, int[]> categoryStats(SQLiteDatabase db) {
         Map<String, int[]> out = new LinkedHashMap<String, int[]>();
         Cursor c = null;

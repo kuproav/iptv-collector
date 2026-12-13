@@ -66,17 +66,16 @@
                 android:padding="8dp">
 
                 <TextView
-                    android:id="@+id/tv_total"
+                    android:id="@+id/tv_curated_total"
                     style="@style/StatValue"
                     android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="@string/total_channels" />
+                    android:layout_height="wrap_content" />
 
                 <TextView
                     style="@style/StatLabel"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="всего каналов" />
+                    android:text="в каталоге" />
             </LinearLayout>
 
             <LinearLayout
@@ -90,18 +89,17 @@
                 android:padding="8dp">
 
                 <TextView
-                    android:id="@+id/tv_available"
+                    android:id="@+id/tv_curated_available"
                     style="@style/StatValue"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:textColor="@color/ok"
-                    android:text="@string/available_channels" />
+                    android:textColor="@color/ok" />
 
                 <TextView
                     style="@style/StatLabel"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="доступно сейчас" />
+                    android:text="доступно из каталога" />
             </LinearLayout>
 
             <LinearLayout
@@ -114,18 +112,17 @@
                 android:padding="8dp">
 
                 <TextView
-                    android:id="@+id/tv_unavailable"
+                    android:id="@+id/tv_playlist"
                     style="@style/StatValue"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:textColor="@color/bad"
-                    android:text="@string/unavailable_channels" />
+                    android:textColor="@color/accent" />
 
                 <TextView
                     style="@style/StatLabel"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="недоступно" />
+                    android:text="в плейлисте" />
             </LinearLayout>
         </LinearLayout>
 

@@ -8,6 +8,7 @@ import com.iptvcollector.db.ChannelDao;
 import com.iptvcollector.db.Db;
 import com.iptvcollector.db.KvDao;
 import com.iptvcollector.db.StreamDao;
+import com.iptvcollector.util.CuratedCatalogue;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -19,6 +20,13 @@ public final class Stats {
     public int available;
     public int unavailable;
     public int unknown;
+    /** Size of the editorial catalogue shipped in the APK. */
+    public int curatedTotal;
+    /** Channels flagged as catalogue members, whatever their health. */
+    public int curatedKnown;
+    public int curatedAvailable;
+    public int curatedUnavailable;
+    public int curatedUnknown;
     public int streams;
     public int streamsOk;
     public int sourcesTotal;
@@ -35,6 +43,10 @@ public final class Stats {
     public boolean serviceRunning;
     public String progress = "";
     public Map<String, int[]> byCategory = new LinkedHashMap<String, int[]>();
+    public Map<String, int[]> byCategoryCurated = new LinkedHashMap<String, int[]>();
+
+    /** Registry size is fixed for the life of the process (it lives in the APK). */
+    private static volatile int registrySize = -1;
 
     public static Stats load(Context c) {
         Stats s = new Stats();
@@ -43,9 +55,25 @@ public final class Stats {
         s.available = ChannelDao.countByStatus(db, ChannelDao.STATUS_OK);
         s.unavailable = ChannelDao.countByStatus(db, ChannelDao.STATUS_UNAVAILABLE);
         s.unknown = ChannelDao.countByStatus(db, ChannelDao.STATUS_UNKNOWN);
+        int size = registrySize;
+        if (size < 0) {
+            try {
+                size = CuratedCatalogue.load(c).size();
+            } catch (Throwable ignored) {
+                size = 0;
+            }
+            registrySize = size;
+        }
+        s.curatedTotal = size;
+        s.curatedKnown = ChannelDao.countCurated(db);
+        s.curatedAvailable = ChannelDao.countCuratedByStatus(db, ChannelDao.STATUS_OK);
+        s.curatedUnavailable = ChannelDao.countCuratedByStatus(db,
+                ChannelDao.STATUS_UNAVAILABLE);
+        s.curatedUnknown = ChannelDao.countCuratedByStatus(db, ChannelDao.STATUS_UNKNOWN);
         s.streams = StreamDao.countAll(db);
         s.streamsOk = StreamDao.countOk(db);
         s.byCategory = ChannelDao.categoryStats(db);
+        s.byCategoryCurated = ChannelDao.categoryStatsCurated(db);
         s.lastLastSource(db);
         s.lastValidation = KvDao.getLong(db, CollectorEngine.KV_LAST_VALIDATION, 0);
         s.lastPlaylistTime = KvDao.getLong(db, PlaylistGenerator.KV_LAST_TIME, 0);

@@ -25,13 +25,14 @@ import java.util.Map;
  * (history, candidates) but never reaches the player.</p>
  *
  * <p>Line format, tab separated, {@code #} starts a comment:</p>
- * <pre>category	name	alias1|alias2	priority</pre>
+ * <pre>category	name	alias1|alias2	priority	tvg-id1|tvg-id2</pre>
  *
- * <p>Matching uses {@link ChannelNames#identity} on the current channel name,
- * with the tvg-id country/time-shift variant cut off so a mirror keeps its
- * entry. Spelling differences ("History" vs "History (United States)") are
- * bridged by the alias column, not guessed. Pure parsing (no Android) so it is
- * unit-testable.</p>
+ * <p>The last column is optional. Matching tries the channel title first
+ * (with the {@link ChannelNames#identity} normalization and the alias column),
+ * then the {@code tvg-id} base: iptv-org publishes "Channel One (Russia)" and
+ * "STS (576p)" where the registry says "Первый канал" and "СТС", and the id
+ * ("ChannelOne.ru", "STS.ru") survives every spelling of the title. Pure
+ * parsing (no Android) so it is unit-testable.</p>
  */
 public final class CuratedCatalogue {
 
@@ -40,17 +41,21 @@ public final class CuratedCatalogue {
         public final String category;
         public final String name;
         public final int priority;
+        /** Normalized keys (title, aliases, tvg-ids) for the fingerprint. */
+        private final List<String> keys;
 
-        Entry(String category, String name, int priority) {
+        Entry(String category, String name, int priority, List<String> keys) {
             this.category = category;
             this.name = name;
             this.priority = priority;
+            this.keys = keys;
         }
     }
 
     private static final String ASSET = "curated.tsv";
 
     private final Map<String, Entry> byKey = new HashMap<String, Entry>();
+    private final Map<String, Entry> byTvg = new HashMap<String, Entry>();
     private final List<Entry> entries = new ArrayList<Entry>();
     private int malformed;
     private String signature = "";
@@ -111,13 +116,23 @@ public final class CuratedCatalogue {
                     priority = 0;
                 }
             }
-            Entry entry = new Entry(category, name, priority);
+            List<String> keys = new ArrayList<String>(4);
+            Entry entry = new Entry(category, name, priority, keys);
             out.entries.add(entry);
-            out.put(name, entry);
+            out.put(name, entry, keys);
             if (parts.length > 2) {
                 for (String alias : parts[2].split("\\|")) {
                     if (!alias.trim().isEmpty()) {
-                        out.put(alias, entry);
+                        out.put(alias, entry, keys);
+                    }
+                }
+            }
+            if (parts.length > 4) {
+                for (String id : parts[4].split("\\|")) {
+                    String key = tvgKey(id);
+                    if (!key.isEmpty()) {
+                        out.byTvg.put(key, entry);
+                        keys.add("tvg:" + key);
                     }
                 }
             }
@@ -129,7 +144,9 @@ public final class CuratedCatalogue {
     /**
      * Stable fingerprint of the registry. The collector stores it and, when it
      * changes after an APK update, re-queues the catalogue channels for a
-     * health check instead of waiting for the general queue.
+     * health check instead of waiting for the general queue. Aliases and
+     * tvg-ids are part of it: a release that only teaches the registry a new
+     * spelling must still re-check the channels it can now recognize.
      */
     private static String buildSignature(List<Entry> entries) {
         int h = 17;
@@ -137,6 +154,9 @@ public final class CuratedCatalogue {
             h = h * 31 + e.name.hashCode();
             h = h * 31 + e.category.hashCode();
             h = h * 31 + e.priority;
+            for (String key : e.keys) {
+                h = h * 31 + key.hashCode();
+            }
         }
         return entries.size() + ":" + Integer.toHexString(h);
     }
@@ -167,6 +187,19 @@ public final class CuratedCatalogue {
     }
 
     /**
+     * Title first, then the tvg-id base. "STS (576p)" with tvg-id "STS.ru@SD"
+     * reaches the "СТС" row even when the title normalization alone would not.
+     */
+    public Entry match(String name, String tvgIdBase) {
+        Entry entry = match(name);
+        if (entry != null) {
+            return entry;
+        }
+        String key = tvgKey(tvgIdBase);
+        return key.isEmpty() ? null : byTvg.get(key);
+    }
+
+    /**
      * Keeps only curated channels and applies the registry's shelf, title and
      * order. Rows that are not in the registry are dropped from the playlist
      * but stay in the database; the check queue and the guide keep working.
@@ -177,13 +210,16 @@ public final class CuratedCatalogue {
             return out;
         }
         for (Channel ch : rows) {
-            Entry entry = match(ch.name);
+            Entry entry = match(ch.name, ch.tvgIdBase);
             if (entry == null) {
                 continue;
             }
-            // A foreign feed that happens to share a Russian name ("NTV"
-            // from Albania) must not take the federal or Krasnodar slot.
-            if (ch.isForeign != 0
+            // A foreign feed that happens to share a Russian name ("NTV" from
+            // Albania, "Channel One" from the USA) must not take the federal or
+            // Krasnodar slot. The name alone cannot tell them apart, so the
+            // tvg-id country is checked as well as the stored flag.
+            boolean foreign = ch.isForeign != 0 || Federal.isForeignCountry(ch.tvgIdBase);
+            if (foreign
                     && (Categories.RU_FEDERAL.equals(entry.category)
                     || Categories.RU_KUBAN.equals(entry.category))) {
                 continue;
@@ -196,11 +232,24 @@ public final class CuratedCatalogue {
         return out;
     }
 
-    private void put(String name, Entry entry) {
+    private void put(String name, Entry entry, List<String> keys) {
         String key = baseKey(name);
-        if (!key.isEmpty()) {
+        if (!key.isEmpty() && !byKey.containsKey(key)) {
             byKey.put(key, entry);
+            keys.add(key);
         }
+    }
+
+    /**
+     * Normalized tvg-id base: "STS.ru@SD" → "sts.ru", "2x2.ru" → "2x2.ru".
+     * Empty for ids that cannot identify a channel.
+     */
+    static String tvgKey(String tvgId) {
+        String base = Text.lower(Text.tvgIdBase(Text.trim(tvgId)));
+        if (base.isEmpty() || !Text.isUsableTvgId(base)) {
+            return "";
+        }
+        return base;
     }
 
     /**

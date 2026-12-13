@@ -31,6 +31,15 @@ public final class StatusJson {
         sb.append("\"sources_enabled\":").append(s.sourcesEnabled).append(',');
         sb.append("\"playlist_count\":").append(s.playlistCount).append(',');
         sb.append("\"playlist_file\":").append(s.playlistExists).append(',');
+        // The catalogue is what the household watches: 108 channels in the
+        // playlist next to "available: 342" (a few hundred junk rows of the
+        // whole database) read like a broken package. These are the honest
+        // numbers; "available" stays as a database-wide diagnostic.
+        sb.append("\"curated_total\":").append(s.curatedTotal).append(',');
+        sb.append("\"curated_known\":").append(s.curatedKnown).append(',');
+        sb.append("\"available_curated\":").append(s.curatedAvailable).append(',');
+        sb.append("\"unavailable_curated\":").append(s.curatedUnavailable).append(',');
+        sb.append("\"unknown_curated\":").append(s.curatedUnknown).append(',');
         sb.append("\"epg_file\":").append(s.epgExists).append(',');
         sb.append("\"last_source_update\":").append(s.lastSourceUpdate).append(',');
         sb.append("\"last_validation\":").append(s.lastValidation).append(',');
@@ -41,6 +50,18 @@ public final class StatusJson {
         sb.append(",\"categories\":{");
         boolean first = true;
         for (Map.Entry<String, int[]> e : s.byCategory.entrySet()) {
+            if (!first) {
+                sb.append(',');
+            }
+            first = false;
+            int[] v = e.getValue(); // [total, available]
+            sb.append('"').append(escape(e.getKey())).append("\":[").append(v[1]).append(',')
+                    .append(v[0]).append(']');
+        }
+        sb.append('}');
+        sb.append(",\"categories_curated\":{");
+        first = true;
+        for (Map.Entry<String, int[]> e : s.byCategoryCurated.entrySet()) {
             if (!first) {
                 sb.append(',');
             }

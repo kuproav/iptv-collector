@@ -35,9 +35,9 @@ public class MainActivity extends Activity {
 
     private TextView statusLabel;
     private TextView tvVersion;
-    private TextView tvTotal;
-    private TextView tvAvailable;
-    private TextView tvUnavailable;
+    private TextView tvCuratedTotal;
+    private TextView tvCuratedAvailable;
+    private TextView tvPlaylist;
     private TextView tvLastSource;
     private TextView tvLastValidation;
     private TextView tvLastPlaylist;
@@ -96,9 +96,9 @@ public class MainActivity extends Activity {
             tvVersion.setText(getString(R.string.app_version,
                     BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE));
         }
-        tvTotal = (TextView) findViewById(R.id.tv_total);
-        tvAvailable = (TextView) findViewById(R.id.tv_available);
-        tvUnavailable = (TextView) findViewById(R.id.tv_unavailable);
+        tvCuratedTotal = (TextView) findViewById(R.id.tv_curated_total);
+        tvCuratedAvailable = (TextView) findViewById(R.id.tv_curated_available);
+        tvPlaylist = (TextView) findViewById(R.id.tv_playlist);
         tvLastSource = (TextView) findViewById(R.id.tv_last_source);
         tvLastValidation = (TextView) findViewById(R.id.tv_last_validation);
         tvLastPlaylist = (TextView) findViewById(R.id.tv_last_playlist);
@@ -207,9 +207,11 @@ public class MainActivity extends Activity {
                 : Color.parseColor("#EF5350"));
         btnToggle.setText(running ? R.string.btn_stop : R.string.btn_start);
 
-        tvTotal.setText(String.valueOf(s.total));
-        tvAvailable.setText(String.valueOf(s.available));
-        tvUnavailable.setText(String.valueOf(s.unavailable));
+        // The catalogue is what the household watches. The database-wide
+        // numbers (thousands of junk rows) belong to the statistics screen.
+        tvCuratedTotal.setText(String.valueOf(s.curatedTotal));
+        tvCuratedAvailable.setText(String.valueOf(s.curatedAvailable));
+        tvPlaylist.setText(String.valueOf(s.playlistCount));
 
         tvLastSource.setText(getString(R.string.last_source_update, Ui.time(s.lastSourceUpdate)));
         tvLastValidation.setText(getString(R.string.last_validation, Ui.time(s.lastValidation)));

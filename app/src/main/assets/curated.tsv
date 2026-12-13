@@ -3,35 +3,37 @@
 # В плейлист попадают только каналы из этого файла. Остальное остаётся в
 # базе (история, кандидаты), но в эфир не выходит. Формат, поля через TAB:
 #
-#   категория<TAB>каноническое имя<TAB>алиасы через |<TAB>порядок в полке
+#   категория<TAB>каноническое имя<TAB>алиасы через |<TAB>порядок в полке<TAB>tvg-id через |
 #
 # Идентичность считается по имени без тегов качества и страны, поэтому
 # "History (United States)" и "History" — один канал. Алиасы нужны там, где
-# официальное имя в источнике отличается от канонического. Каналы, которых
-# сейчас нет в живых источниках, можно держать в списке: они появятся сами,
-# когда найдётся рабочий поток.
+# официальное имя в источнике отличается от канонического. Пятая колонка —
+# необязательный список tvg-id: iptv-org публикует «Channel One (Russia)» и
+# «STS (576p)», где одно имя не спасает, а id (ChannelOne.ru, STS.ru) переживает
+# любое написание. Каналы, которых сейчас нет в живых источниках, можно держать
+# в списке: они появятся сами, когда найдётся рабочий поток.
 
 # ---------------------------------------------------------------- федеральные
-ru_federal	Первый канал		1
-ru_federal	Россия 1		2
-ru_federal	Матч ТВ		3
-ru_federal	НТВ		4
-ru_federal	Пятый канал		5
-ru_federal	Россия К	Россия Культура	6
-ru_federal	Россия 24		7
-ru_federal	Карусель		8
-ru_federal	ОТР	Общественное телевидение России	9
-ru_federal	ТВ Центр	ТВЦ	10
-ru_federal	Рен ТВ	РЕН ТВ	11
-ru_federal	СТС		12
-ru_federal	Домашний		13
-ru_federal	ТВ-3	ТВ3	14
-ru_federal	Пятница!		15
-ru_federal	Звезда		16
-ru_federal	Мир		17
-ru_federal	ТНТ		18
-ru_federal	2x2		19
-ru_federal	Муз-ТВ	МУЗ-ТВ	20
+ru_federal	Первый канал	Channel One|Perviy kanal|Pervyy kanal	1	ChannelOne.ru|1tv.ru|ORT.ru
+ru_federal	Россия 1	Rossiya 1|Russia 1	2	Russia1.ru
+ru_federal	Матч ТВ	Match TV|Match	3	MatchTV.ru
+ru_federal	НТВ	NTV	4	NTV.ru
+ru_federal	Пятый канал	5 kanal|Pyatyy kanal	5	5TV.ru|5Kanal.ru
+ru_federal	Россия К	Россия Культура|Russia K	6	RussiaK.ru
+ru_federal	Россия 24	Russia 24	7	Russia24.ru
+ru_federal	Карусель	Carousel|Karusel	8	Carousel.ru
+ru_federal	ОТР	Общественное телевидение России|OTR	9	OTR.ru
+ru_federal	ТВ Центр	ТВЦ|TV Centr	10	TVC.ru|TVCenter.ru
+ru_federal	Рен ТВ	РЕН ТВ|REN TV	11	RENTV.ru
+ru_federal	СТС	STS	12	STS.ru
+ru_federal	Домашний	Domashniy|Domashny	13	Domashniy.ru
+ru_federal	ТВ-3	ТВ3|TV-3	14	TV3.ru
+ru_federal	Пятница!	Pyatnitsa|Friday	15	Pyatnitsa.ru|Friday.ru
+ru_federal	Звезда	Zvezda	16	Zvezda.ru|TVZvezda.ru
+ru_federal	Мир	Mir	17	Mir.ru
+ru_federal	ТНТ	TNT	18	TNT.ru
+ru_federal	2x2	2х2	19	2x2.ru
+ru_federal	Муз-ТВ	МУЗ-ТВ|Muz TV	20	MuzTV.ru
 
 # ---------------------------------------------------------------- кино
 movies	Кино и Жизнь	КИНО и ЖИЗНЬ	1
