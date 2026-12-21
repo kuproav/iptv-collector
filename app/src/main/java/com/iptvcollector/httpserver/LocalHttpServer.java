@@ -46,6 +46,41 @@ public final class LocalHttpServer {
         void log(String message);
     }
 
+    /**
+     * How often and when the player last asked for the playlist and the
+     * guide, since the process started. In memory only. It answers a question
+     * the logs cannot: does the player read /epg.xml at all? The guide is the
+     * most expensive thing the collector builds.
+     */
+    public static final class Hits {
+        public static final long SINCE = System.currentTimeMillis();
+        private static final java.util.concurrent.atomic.AtomicLong PLAYLIST =
+                new java.util.concurrent.atomic.AtomicLong();
+        private static final java.util.concurrent.atomic.AtomicLong EPG =
+                new java.util.concurrent.atomic.AtomicLong();
+        private static volatile long playlistLast;
+        private static volatile long epgLast;
+
+        private Hits() {
+        }
+
+        public static long playlist() {
+            return PLAYLIST.get();
+        }
+
+        public static long epg() {
+            return EPG.get();
+        }
+
+        public static long playlistLast() {
+            return playlistLast;
+        }
+
+        public static long epgLast() {
+            return epgLast;
+        }
+    }
+
     private static final int MAX_HEADER_BYTES = 8192;
     private static final int SOCKET_TIMEOUT_MS = 10000;
 
@@ -244,6 +279,8 @@ public final class LocalHttpServer {
             return;
         }
         if ("/playlist.m3u".equals(path) || "/playlist.m3u8".equals(path)) {
+            Hits.PLAYLIST.incrementAndGet();
+            Hits.playlistLast = System.currentTimeMillis();
             File file = resources.playlistFile();
             if (file == null || !file.exists() || file.length() <= 0) {
                 // DRM Play opens at cold boot before the first import finishes.
@@ -259,6 +296,8 @@ public final class LocalHttpServer {
             return;
         }
         if ("/epg.xml".equals(path) || "/guide.xml".equals(path)) {
+            Hits.EPG.incrementAndGet();
+            Hits.epgLast = System.currentTimeMillis();
             File file = resources.epgFile();
             if (file == null || !file.exists() || file.length() <= 0) {
                 writeSimple(out, 200, "application/xml; charset=utf-8",

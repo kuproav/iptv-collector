@@ -4,7 +4,14 @@ import android.content.Context;
 import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteOpenHelper;
 
-/** SQLite storage. Single database file, WAL disabled to keep flash writes low. */
+/**
+ * SQLite storage. Write-ahead logging with {@code synchronous=NORMAL}: a commit
+ * appends to the log without an fsync (the rollback journal used before
+ * synced twice per statement, and a health pass makes thousands of them), and
+ * readers - /status, the main screen - no longer wait for the collector's
+ * write transactions. A power cut can lose the last few commits, never the
+ * database; everything stored here is re-derived by the next pass anyway.
+ */
 public final class Db extends SQLiteOpenHelper {
 
     public static final String NAME = "iptv.db";
@@ -35,6 +42,11 @@ public final class Db extends SQLiteOpenHelper {
 
     private Db(Context context, String name) {
         super(context, name, null, VERSION);
+        try {
+            setWriteAheadLoggingEnabled(true);
+        } catch (Throwable ignored) {
+            // the rollback journal still works, only slower
+        }
     }
 
     @Override
@@ -43,6 +55,10 @@ public final class Db extends SQLiteOpenHelper {
         try {
             db.setForeignKeyConstraintsEnabled(true);
         } catch (Exception ignored) {
+        }
+        try {
+            db.execSQL("PRAGMA synchronous=NORMAL");
+        } catch (Throwable ignored) {
         }
     }
 

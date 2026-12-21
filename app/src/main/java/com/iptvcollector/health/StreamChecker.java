@@ -334,14 +334,9 @@ public final class StreamChecker {
         try {
             // System trust store, NOT the bundled Mozilla CA list: this mirrors
             // what the device player sees.
-            javax.net.ssl.TrustManagerFactory tmf = javax.net.ssl.TrustManagerFactory
-                    .getInstance(javax.net.ssl.TrustManagerFactory.getDefaultAlgorithm());
-            tmf.init((java.security.KeyStore) null);
-            javax.net.ssl.SSLContext ctx = javax.net.ssl.SSLContext.getInstance("TLS");
-            ctx.init(null, tmf.getTrustManagers(), null);
             javax.net.ssl.HttpsURLConnection c = (javax.net.ssl.HttpsURLConnection)
                     new java.net.URL(url).openConnection();
-            c.setSSLSocketFactory(ctx.getSocketFactory());
+            c.setSSLSocketFactory(systemFactory());
             c.setConnectTimeout(Math.max(4000, connectTimeoutMs()));
             c.setReadTimeout(4000);
             c.setRequestMethod("GET");
@@ -363,6 +358,26 @@ public final class StreamChecker {
             }
         }
         return accepted ? "" : "system-tls";
+    }
+
+    private static volatile javax.net.ssl.SSLSocketFactory systemFactory;
+
+    /**
+     * Socket factory over the system trust store, built once: loading the
+     * store and creating an SSLContext for every probed host was repeated work.
+     */
+    private static javax.net.ssl.SSLSocketFactory systemFactory() throws Exception {
+        javax.net.ssl.SSLSocketFactory f = systemFactory;
+        if (f == null) {
+            javax.net.ssl.TrustManagerFactory tmf = javax.net.ssl.TrustManagerFactory
+                    .getInstance(javax.net.ssl.TrustManagerFactory.getDefaultAlgorithm());
+            tmf.init((java.security.KeyStore) null);
+            javax.net.ssl.SSLContext ctx = javax.net.ssl.SSLContext.getInstance("TLS");
+            ctx.init(null, tmf.getTrustManagers(), null);
+            f = ctx.getSocketFactory();
+            systemFactory = f;
+        }
+        return f;
     }
 
     private static volatile int probeTimeoutMs = 8000;

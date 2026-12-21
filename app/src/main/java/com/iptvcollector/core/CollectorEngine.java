@@ -75,6 +75,10 @@ public final class CollectorEngine {
     private static final int MAX_ENTRIES_PER_SOURCE = 20000;
     private static final long INDEX_MAX_BYTES = 3L * 1024 * 1024;
     private static final int MAX_DISCOVERED = 12;
+    private static final String KV_LOGOS_FIX_NEXT = "logos_fix_next";
+    private static final long LOGOS_FIX_EVERY_MS = 24 * 3600_000L;
+    /** Consecutive "the box is offline" results that end a validation pass. */
+    private static final int OUTAGE_ABORT = 4;
 
     /**
      * drm-play.com sits behind a browser check: its frontend answers 403 to the
@@ -93,6 +97,8 @@ public final class CollectorEngine {
 
     private final Context context;
     private final AtomicBoolean busy = new AtomicBoolean(false);
+    /** Last moment any stream passed a check: proof that the link is up. */
+    private volatile long lastStreamOkAt;
 
     public CollectorEngine(Context context) {
         this.context = context.getApplicationContext();
@@ -1704,6 +1710,15 @@ public final class CollectorEngine {
      * @return number of channels whose logo changed
      */
     private int fixBlockedLogos(SQLiteDatabase db) {
+        // The lookup needs the whole eight-megabyte logos.json in memory. A
+        // channel the document cannot help stays in the query below forever,
+        // so without this guard the file was read and scanned on every tick -
+        // once a minute while a long validation was running.
+        long nowMs = System.currentTimeMillis();
+        long nextFix = KvDao.getLong(db, KV_LOGOS_FIX_NEXT, 0);
+        if (nowMs < nextFix && nextFix - nowMs <= LOGOS_FIX_EVERY_MS) {
+            return 0;
+        }
         List<Object[]> updates = new ArrayList<Object[]>();
         android.database.Cursor c = null;
         try {
@@ -1723,8 +1738,11 @@ public final class CollectorEngine {
         if (updates.isEmpty()) {
             return 0;
         }
+        KvDao.putLong(db, KV_LOGOS_FIX_NEXT, nowMs + LOGOS_FIX_EVERY_MS);
         String json = logosJson(db);
         if (json.isEmpty()) {
+            // no document (offline, nothing cached): try again in an hour
+            KvDao.putLong(db, KV_LOGOS_FIX_NEXT, nowMs + 3600_000L);
             return 0;
         }
         java.util.Map<String, String> index = Logos.indexInJson(json);
@@ -2557,20 +2575,25 @@ public final class CollectorEngine {
         long before = now - (onlyUnavailable
                 ? Config.retryHours(context) * 3600_000L
                 : Config.validateHours(context) * 3600_000L);
+        // With the editorial catalogue active nothing else can reach the
+        // playlist, so nothing else is checked: on the devices that is ~160
+        // channels instead of ~850, four fifths of the traffic and CPU.
+        boolean curatedOnly = CuratedCatalogue.load(context).active();
         if (!Net.dnsUsable(Config.connectTimeoutMs(context))) {
             // Nothing would be proven: every check would fail with "dns" and
             // the verified state of hundreds of streams would be thrown away.
             Logx.w("check", "Сеть/DNS недоступна — проверка каналов отложена");
             out.deferred = true;
             out.remaining = ChannelDao.countDue(db, before, onlyUnavailable,
-                    Config.hideForeign(context));
+                    Config.hideForeign(context), curatedOnly);
             return out;
         }
 
         List<Channel> batch = ChannelDao.due(db, before, budget, onlyUnavailable,
-                Config.hideForeign(context));
+                Config.hideForeign(context), curatedOnly);
         if (batch.isEmpty() && onlyUnavailable) {
-            batch = ChannelDao.due(db, before, budget, false, Config.hideForeign(context));
+            batch = ChannelDao.due(db, before, budget, false, Config.hideForeign(context),
+                    curatedOnly);
         }
         if (batch.isEmpty()) {
             Logx.i("check", "Очередь проверок пуста");
@@ -2593,6 +2616,8 @@ public final class CollectorEngine {
         int replaced = 0;
         int probed = 0;
         int deferred = 0;
+        int outageRun = 0;
+        boolean aborted = false;
         try {
             List<CheckJob> jobs = new ArrayList<CheckJob>();
             for (Channel ch : batch) {
@@ -2635,9 +2660,37 @@ public final class CollectorEngine {
                     res = new StreamChecker.Result();
                     res.reason = "check-failed";
                 }
-                int verdict = applyResult(db, job, res, checker);
-                if (verdict < 0) {
+                // Decided before the transaction: the probe behind it may take
+                // seconds and must not hold the write lock.
+                if (isOutage(res)) {
                     // network dropped mid-pass: nothing proven, nothing recorded
+                    deferred++;
+                    if (++outageRun >= OUTAGE_ABORT) {
+                        // The box is offline. Every remaining check would only
+                        // wait for its timeout; stop here, keep what is stored
+                        // and let the caller come back in a few minutes.
+                        aborted = true;
+                        for (int k = i + 1; k < futures.size(); k++) {
+                            futures.get(k).cancel(true);
+                        }
+                        Logx.w("check", "Сеть пропала во время проверки — проход прерван, "
+                                + "результаты не записаны для " + (jobs.size() - i) + " каналов");
+                        break;
+                    }
+                    continue;
+                }
+                outageRun = 0;
+                // One transaction per result instead of an implicit one per
+                // statement (stream row, channel row, promotion, log lines).
+                int verdict;
+                db.beginTransaction();
+                try {
+                    verdict = applyResult(db, job, res, checker);
+                    db.setTransactionSuccessful();
+                } finally {
+                    db.endTransaction();
+                }
+                if (verdict < 0) {
                     deferred++;
                     continue;
                 }
@@ -2666,7 +2719,9 @@ public final class CollectorEngine {
                     }
                 }
             }
-            probed = probeUntested(db, batch, checker, pool, now);
+            if (!aborted) {
+                probed = probeUntested(db, batch, checker, pool, now);
+            }
         } catch (Throwable t) {
             Logx.e("check", "Сбой проверки: " + t.getClass().getSimpleName());
         } finally {
@@ -2678,7 +2733,8 @@ public final class CollectorEngine {
         out.checked = done;
         out.available = ok;
         out.remaining = ChannelDao.countDue(db, before, onlyUnavailable,
-                Config.hideForeign(context));
+                Config.hideForeign(context), curatedOnly);
+        out.deferred = aborted;
         Logx.i("check", "Проверено " + done + " каналов, доступно " + ok
                 + (replaced > 0 ? ", заменено ссылок: " + replaced : "")
                 + (probed > 0 ? ", новых ссылок проверено: " + probed : "")
@@ -2752,6 +2808,7 @@ public final class CollectorEngine {
                 }
                 continue;
             }
+            lastStreamOkAt = System.currentTimeMillis();
             StreamDao.recordOk(db, job.stream.id, res.latencyMs, res.contentType, res.hls,
                     res.height, now);
             Stream best = StreamDao.bestLive(db, job.channel.id);
@@ -2793,8 +2850,8 @@ public final class CollectorEngine {
     private int applyResult(SQLiteDatabase db, CheckJob job, StreamChecker.Result res,
                             StreamChecker checker) {
         long now = System.currentTimeMillis();
-        if (isOutage(res)) {
-            return -1;
+        if (res.ok) {
+            lastStreamOkAt = now;
         }
         if (res.reason != null && res.reason.startsWith("stale-window")) {
             Logx.w("check", "Битое окно плейлиста у «"
@@ -2873,10 +2930,31 @@ public final class CollectorEngine {
             return false;
         }
         String reason = res.reason == null ? "" : res.reason;
-        if (!reason.startsWith("dns")) {
+        if (reason.startsWith("dns")) {
+            return !Net.dnsUsable(Config.connectTimeoutMs(context));
+        }
+        // Wi-Fi that drops in the middle of a pass does not fail with "dns":
+        // the names are cached, the sockets time out. Those results used to be
+        // written as stream failures. A timeout or a socket error counts as a
+        // verdict only while the box itself can still reach the internet.
+        if (!looksLikeLinkDown(reason)) {
             return false;
         }
-        return !Net.dnsUsable(Config.connectTimeoutMs(context));
+        if (System.currentTimeMillis() - lastStreamOkAt < 30_000L) {
+            return false;               // another stream answered a moment ago
+        }
+        return !Net.online(Config.connectTimeoutMs(context));
+    }
+
+    /** Failure reasons a dead link produces: a timeout or a socket error. */
+    static boolean looksLikeLinkDown(String reason) {
+        String r = reason == null ? "" : reason;
+        if (r.startsWith("segment-")) {
+            r = r.substring("segment-".length());
+        } else if (r.startsWith("variant-")) {
+            r = r.substring("variant-".length());
+        }
+        return r.equals("timeout") || r.startsWith("io:");
     }
 
     /** Looks for a different URL of the same channel; never invents URLs. */
@@ -2900,6 +2978,7 @@ public final class CollectorEngine {
                 }
                 long now = System.currentTimeMillis();
                 if (r.ok) {
+                    lastStreamOkAt = now;
                     StreamDao.recordOk(db, cand.id, r.latencyMs, r.contentType, r.hls,
                             r.height, now);
                     ChannelDao.promoteStream(db, job.channel.id, cand.id, now);

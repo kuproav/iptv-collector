@@ -36,6 +36,20 @@ public final class Net {
     public static final String USER_AGENT = "IPTVCollector/1.0 (Android TV; +local)";
     public static final int MAX_REDIRECTS = 5;
 
+    static {
+        // Connections are reused (see fetchInternal), but an idle one is
+        // dropped after 15 seconds instead of the platform's five minutes:
+        // some IPTV servers allow one connection per address, and a socket
+        // the collector forgot must not stand in the way of the player on the
+        // same box. Read by the platform pool when it is first used.
+        try {
+            if (System.getProperty("http.keepAliveDuration") == null) {
+                System.setProperty("http.keepAliveDuration", "15000");
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
     private Net() {
     }
 
@@ -107,6 +121,12 @@ public final class Net {
                     break;
                 }
                 HttpURLConnection c = null;
+                // True once the body was read through our sink: closing the
+                // stream then returns the socket to the pool, and the next
+                // request to the same host (HLS master -> variant -> segment)
+                // skips the TCP and TLS handshakes - the expensive part of a
+                // check on an ARMv7 box. Every other exit disconnects.
+                boolean keepAlive = false;
                 try {
                     c = (HttpURLConnection) new URL(current).openConnection();
                     if (c instanceof javax.net.ssl.HttpsURLConnection) {
@@ -123,7 +143,6 @@ public final class Net {
                     c.setRequestProperty("User-Agent", USER_AGENT);
                     c.setRequestProperty("Accept", "*/*");
                     c.setRequestProperty("Accept-Encoding", "identity");
-                    c.setRequestProperty("Connection", "close");
                     if (headers != null) {
                         for (Map.Entry<String, String> e : headers.entrySet()) {
                             if (e.getKey() != null && e.getValue() != null) {
@@ -179,6 +198,7 @@ public final class Net {
                         LimitedInputStream limited = new LimitedInputStream(in, maxBytes);
                         try {
                             sink.read(limited, meta);
+                            keepAlive = !limited.truncated;
                         } finally {
                             meta.bytesRead = limited.count;
                             meta.truncated = limited.truncated;
@@ -204,7 +224,7 @@ public final class Net {
                             + e.getMessage(), 90);
                     break;
                 } finally {
-                    if (c != null) {
+                    if (c != null && !keepAlive) {
                         c.disconnect();
                     }
                 }
@@ -584,6 +604,43 @@ public final class Net {
                 || resolveNow("raw.githubusercontent.com", timeoutMs);
         dnsProbeOk = ok;
         dnsProbeUntil = System.currentTimeMillis() + (ok ? 60_000L : 15_000L);
+        return ok;
+    }
+
+    // ---------------------------------------------------------- link probe
+
+    private static final String[] ONLINE_PROBES = {
+            "http://api.browser.yandex.ru/generate_204",
+            "http://connectivitycheck.gstatic.com/generate_204",
+            "https://raw.githubusercontent.com/",
+            "http://ya.ru/"
+    };
+    private static volatile long onlineProbeUntil;
+    private static volatile boolean onlineProbeOk = true;
+
+    /**
+     * True when the box can reach the internet at all right now: any HTTP
+     * answer from any of four unrelated hosts counts. Used to tell a dead
+     * stream from a dead link when a check ends in a timeout - name lookups
+     * are cached, so a Wi-Fi drop in the middle of a pass does not show up as
+     * "dns". A positive answer is cached for 30 seconds, a negative for 20.
+     */
+    public static boolean online(int timeoutMs) {
+        long now = System.currentTimeMillis();
+        if (now < onlineProbeUntil) {
+            return onlineProbeOk;
+        }
+        int t = Math.max(3000, Math.min(timeoutMs, 6000));
+        boolean ok = false;
+        for (String url : ONLINE_PROBES) {
+            Response r = fetch(url, null, t, t, 1024, null);
+            if (r.status > 0) {
+                ok = true;
+                break;
+            }
+        }
+        onlineProbeOk = ok;
+        onlineProbeUntil = System.currentTimeMillis() + (ok ? 30_000L : 20_000L);
         return ok;
     }
 

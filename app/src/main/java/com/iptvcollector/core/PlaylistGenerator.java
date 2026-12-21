@@ -214,19 +214,29 @@ public final class PlaylistGenerator {
         }
         File target = PlaylistFiles.playlist(context);
         File backup = PlaylistFiles.playlistBackup(context);
-        boolean ok = AtomicFiles.writeText(target, text, backup);
-        if (!ok || target.length() == 0) {
-            out.reason = "write-failed";
-            Logx.e("playlist", "Не удалось записать playlist.m3u");
-            return out;
+        // A cycle rebuilds the playlist up to half a dozen times and most of
+        // the rebuilds produce the same text. Writing it again cost a flash
+        // write each time and, worse, copied the identical file over the
+        // backup, so the "previous version" was lost after two rebuilds.
+        boolean same = target.length() > 0
+                && text.equals(AtomicFiles.readUtf8(target, 4 * 1024 * 1024));
+        if (!same) {
+            boolean ok = AtomicFiles.writeText(target, text, backup);
+            if (!ok || target.length() == 0) {
+                out.reason = "write-failed";
+                Logx.e("playlist", "Не удалось записать playlist.m3u");
+                return out;
+            }
         }
         long now = System.currentTimeMillis();
         KvDao.putLong(db, KV_LAST_TIME, now);
         KvDao.putLong(db, KV_LAST_COUNT, sorted.size());
         out.written = true;
         out.count = sorted.size();
-        Logx.i("playlist", "Плейлист обновлён: " + sorted.size() + " каналов, "
-                + (text.length() / 1024) + " КБ");
+        if (!same) {
+            Logx.i("playlist", "Плейлист обновлён: " + sorted.size() + " каналов, "
+                    + (text.length() / 1024) + " КБ");
+        }
         return out;
     }
 

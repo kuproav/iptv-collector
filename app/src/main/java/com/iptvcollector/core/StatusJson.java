@@ -47,6 +47,18 @@ public final class StatusJson {
         sb.append("\"progress\":\"").append(escape(s.progress)).append("\",");
         sb.append("\"playlist_url\":\"").append(escape(s.playlistUrl(c))).append("\",");
         sb.append("\"epg_url\":\"").append(escape(s.epgUrl(c))).append('"');
+        // Requests from the player since this process started (epoch millis,
+        // 0 = never). See LocalHttpServer.Hits.
+        sb.append(",\"http_since\":")
+                .append(com.iptvcollector.httpserver.LocalHttpServer.Hits.SINCE);
+        sb.append(",\"playlist_requests\":")
+                .append(com.iptvcollector.httpserver.LocalHttpServer.Hits.playlist());
+        sb.append(",\"playlist_last_request\":")
+                .append(com.iptvcollector.httpserver.LocalHttpServer.Hits.playlistLast());
+        sb.append(",\"epg_requests\":")
+                .append(com.iptvcollector.httpserver.LocalHttpServer.Hits.epg());
+        sb.append(",\"epg_last_request\":")
+                .append(com.iptvcollector.httpserver.LocalHttpServer.Hits.epgLast());
         sb.append(",\"categories\":{");
         boolean first = true;
         for (Map.Entry<String, int[]> e : s.byCategory.entrySet()) {

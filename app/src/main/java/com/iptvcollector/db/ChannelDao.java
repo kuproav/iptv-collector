@@ -372,6 +372,8 @@ public final class ChannelDao {
             closeQuietly(insStream);
             closeQuietly(actStream);
             closeQuietly(setPreferred);
+            closeQuietly(updStreamHeight);
+            closeQuietly(updStreamUrl);
         }
 
         private static void closeQuietly(SQLiteStatement s) {
@@ -464,6 +466,18 @@ public final class ChannelDao {
     /** Channels due for a health check. */
     public static List<Channel> due(SQLiteDatabase db, long beforeMs, int limit,
                                    boolean onlyUnavailable, boolean hideForeign) {
+        return due(db, beforeMs, limit, onlyUnavailable, hideForeign, false);
+    }
+
+    /**
+     * @param curatedOnly when the editorial catalogue is active only its
+     *                    channels can reach the playlist, so only they are
+     *                    worth a health check; the other rows stay in the
+     *                    database as candidates and cost no traffic
+     */
+    public static List<Channel> due(SQLiteDatabase db, long beforeMs, int limit,
+                                   boolean onlyUnavailable, boolean hideForeign,
+                                   boolean curatedOnly) {
         List<Channel> out = new ArrayList<Channel>();
         Cursor c = null;
         try {
@@ -474,6 +488,7 @@ public final class ChannelDao {
                     + " WHERE c.last_check<=? AND c.pinned=0"
                     + " AND (s.id IS NULL OR s.active=1 OR c.curated=1)"
                     + hidden
+                    + (curatedOnly ? " AND c.curated=1" : "")
                     + (onlyUnavailable ? " AND c.status<>1" : "")
                     + " ORDER BY CASE WHEN c.curated=1 THEN 0 ELSE 1 END,"
                     + " CASE WHEN c.last_check=0 THEN 0 ELSE 1 END,"
@@ -513,12 +528,18 @@ public final class ChannelDao {
     /** Number of channels still waiting for a health check. */
     public static int countDue(SQLiteDatabase db, long beforeMs, boolean onlyUnavailable,
                                boolean hideForeign) {
+        return countDue(db, beforeMs, onlyUnavailable, hideForeign, false);
+    }
+
+    public static int countDue(SQLiteDatabase db, long beforeMs, boolean onlyUnavailable,
+                               boolean hideForeign, boolean curatedOnly) {
         String hidden = hideForeign ? HIDDEN_FILTER : "";
         String sql = "SELECT COUNT(*) FROM channels c"
                 + " LEFT JOIN streams s ON s.id=c.preferred_stream_id"
                 + " WHERE c.last_check<=? AND c.pinned=0"
                 + " AND (s.id IS NULL OR s.active=1 OR c.curated=1)"
                 + hidden
+                + (curatedOnly ? " AND c.curated=1" : "")
                 + (onlyUnavailable ? " AND c.status<>1" : "");
         Cursor c = null;
         try {

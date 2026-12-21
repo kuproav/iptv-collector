@@ -541,8 +541,14 @@ public final class EpgManager {
 
             in = openXml(source);
             M3uParser.CharsetDetector.Decoded decoded = M3uParser.CharsetDetector.detect(in);
+            // The parse budget starts here, not at "now": that is the moment
+            // the whole refresh began, so the download ate into the budget and
+            // the second guide of a merge inherited whatever the first one
+            // left - on an ARMv7 box often nothing, and it was cut short at
+            // once. "now" stays the reference for the programme window only.
             handler = new GuideHandler(w, byLowerId, byName, byNameAlt, byFederal, ambiguous,
-                    ambiguousAlt, titles, skipTargets, idMap, now, now + MAX_PARSE_MS);
+                    ambiguousAlt, titles, skipTargets, idMap, now,
+                    System.currentTimeMillis() + MAX_PARSE_MS);
             SAXParserFactory factory = SAXParserFactory.newInstance();
             factory.setNamespaceAware(false);
             factory.setValidating(false);
