@@ -148,6 +148,7 @@ public final class CollectorEngine {
             int fedReverify = migrateReverifyFederalSlow(db);
             int logosFixed = fixBlockedLogos(db);
             Config.migrateEpgSources(context);
+            dropGuideWhenDisabled(db);
             if (recategorized + fixed + purged + cleaned + refreshed + fedFixed + hqRetry
                     + logosFixed + ts2 + streamKeys + identity + empties + curatedReset
                     + cleanedSources > 0) {
@@ -326,6 +327,32 @@ public final class CollectorEngine {
             busy.set(false);
             ServiceState.setPhase("");
             Scheduler.scheduleNext(context);
+        }
+    }
+
+    /**
+     * 0.8.3: the XMLTV guide is off unless the owner turns it on. A guide
+     * file left from the time it was on would be served for weeks with
+     * yesterday's programmes, so it is removed; /epg.xml then answers with an
+     * empty, valid document.
+     */
+    private void dropGuideWhenDisabled(SQLiteDatabase db) {
+        try {
+            if (Config.migrateEpgOff(context)) {
+                Logx.i("epg", "Телепрограмма XMLTV выключена: DRM Play её не читает. "
+                        + "Включить можно в настройках");
+            }
+            if (Config.epgEnabled(context)) {
+                return;
+            }
+            File guide = PlaylistFiles.epg(context);
+            if (guide.length() > 0 && guide.delete()) {
+                KvDao.putLong(db, EpgManager.KV_EPG_COUNT, 0);
+                KvDao.putLong(db, EpgManager.KV_EPG_UNTIL, 0);
+                Logx.i("epg", "Старый файл телепрограммы удалён");
+            }
+        } catch (Throwable t) {
+            Logx.w("epg", "Отключение телепрограммы: " + t.getClass().getSimpleName());
         }
     }
 

@@ -24,6 +24,7 @@
     <string name="playlist_url">Адрес плейлиста для DRM Play:\n%1$s</string>
     <string name="epg_url">Адрес телепрограммы (EPG):\n%1$s</string>
     <string name="epg_none">Телепрограмма (EPG): нет данных</string>
+    <string name="epg_off">Телепрограмма XMLTV выключена: DRM Play берёт программу из своей службы</string>
     <string name="never">никогда</string>
     <string name="confirm_delete_source">Удалить источник?</string>
     <string name="yes">Да</string>

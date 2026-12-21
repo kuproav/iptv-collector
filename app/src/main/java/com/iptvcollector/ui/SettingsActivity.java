@@ -99,8 +99,8 @@ public class SettingsActivity extends Activity {
                 Config.includeUnavailable(this) ? "Включено" : "Выключено", 0, 0);
         add(TYPE_TOGGLE, Config.KEY_HIDE_FOREIGN, "Чистый лист (только русские)",
                 Config.hideForeign(this) ? "Включено" : "Выключено", 0, 0);
-        add(TYPE_TOGGLE, Config.KEY_EPG_ENABLED, "Телепрограмма (EPG)",
-                Config.epgEnabled(this) ? "Включена" : "Выключена", 0, 0);
+        add(TYPE_TOGGLE, Config.KEY_EPG_ENABLED, "Телепрограмма XMLTV (для DRM Play не нужна)",
+                Config.epgEnabled(this) ? "Включена: гид 44 МБ раз в сутки" : "Выключена", 0, 0);
         add(TYPE_TEXT, Config.KEY_EPG_SOURCES, "Адреса XMLTV",
                 Config.epgSources(this).size() + " шт.", 0, 0);
         add(TYPE_ACTION, "battery", "Работа в фоне (энергосбережение)",

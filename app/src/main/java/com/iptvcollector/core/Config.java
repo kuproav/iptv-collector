@@ -46,6 +46,7 @@ public final class Config {
             "http://www.teleguide.info/download/new3/xmltv.xml.gz";
     private static final String LEGACY_EPG_IT999 = "http://epg.it999.ru/edem.xml.gz";
     private static final String KEY_EPG_SOURCES_MIGRATED = "epg_sources_v2";
+    private static final String KEY_EPG_OFF_MIGRATED = "epg_off_v083";
 
     private static SharedPreferences prefs(Context c) {
         return c.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
@@ -123,8 +124,33 @@ public final class Config {
         return clamp(prefs(c).getInt(KEY_PORT, 8765), 1024, 65535);
     }
 
+    /**
+     * Whether the collector builds its own XMLTV guide. Off by default since
+     * 0.8.3: DRM Play never reads /epg.xml - it sends the channel name to its
+     * own guide service - so the daily 44 MB download and the parse of up to
+     * twenty minutes served nobody. The switch stays in the settings for
+     * players that do read XMLTV.
+     */
     public static boolean epgEnabled(Context c) {
-        return prefs(c).getBoolean(KEY_EPG_ENABLED, true);
+        return prefs(c).getBoolean(KEY_EPG_ENABLED, false);
+    }
+
+    /**
+     * One-time 0.8.3 step: switches the guide off on boxes that were installed
+     * while it was on by default. Runs once, so turning it back on in the
+     * settings afterwards sticks.
+     *
+     * @return true when the guide was on and has just been switched off
+     */
+    public static boolean migrateEpgOff(Context c) {
+        SharedPreferences p = prefs(c);
+        if (p.getBoolean(KEY_EPG_OFF_MIGRATED, false)) {
+            return false;
+        }
+        boolean wasOn = p.getBoolean(KEY_EPG_ENABLED, true);
+        p.edit().putBoolean(KEY_EPG_ENABLED, false)
+                .putBoolean(KEY_EPG_OFF_MIGRATED, true).apply();
+        return wasOn;
     }
 
     public static int failThreshold(Context c) {

@@ -233,6 +233,8 @@ public class MainActivity extends Activity {
             String epgUrl = "http://127.0.0.1:" + Config.port(this) + "/epg.xml";
             tvEpgUrl.setText(getString(R.string.epg_url, epgUrl) + " • передач: "
                     + s.epgProgrammes);
+        } else if (!Config.epgEnabled(this)) {
+            tvEpgUrl.setText(R.string.epg_off);
         } else {
             tvEpgUrl.setText(R.string.epg_none);
         }

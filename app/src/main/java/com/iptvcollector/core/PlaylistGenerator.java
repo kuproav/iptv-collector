@@ -188,10 +188,10 @@ public final class PlaylistGenerator {
         // generated before the first epg.xml existed used to stay without
         // url-tvg forever, and the player then never learned where the guide
         // lives — the TV box showed no EPG until the list was re-imported.
-        String epgUrl = "";
-        if (Config.epgEnabled(context)) {
-            epgUrl = "http://127.0.0.1:" + Config.port(context) + "/epg.xml";
-        }
+        // 0.8.3: it stays in the header even while the guide itself is
+        // switched off, so the playlist the player reads does not change; the
+        // server answers that address with an empty valid document.
+        String epgUrl = "http://127.0.0.1:" + Config.port(context) + "/epg.xml";
         String text = PlaylistBuilder.build(sorted, epgUrl);
         // sanity check: the document must parse back with the same entry count
         try {
