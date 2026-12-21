@@ -1,7 +1,7 @@
 # Установка на приставку Сбера (SberBox)
 
-Сбербоксы работают на двух версиях Android, и обе поддерживаются сборкой
-**0.3.4**:
+Сбербоксы работают на двух версиях Android, и обе поддерживаются текущей
+сборкой:
 
 | Модель | Android |
 |---|---|
@@ -10,7 +10,8 @@
 
 Проверить на месте: **Настройки → Об устройстве → Версия Android**.
 
-APK один и тот же: `dist/IPTV-Collector-release.apk` (только Java‑код, без
+APK один и тот же: `IPTV-Collector-X.Y.Z.apk` со страницы
+[релизов](https://github.com/kuproav/iptv-collector/releases) (только Java‑код, без
 ARM‑библиотек, поэтому подходит и ARMv7, и ARM64). DRM Play
 `dist/DRM-Play-1.56.2-seeded.apk` содержит и `arm64-v8a`, и `armeabi-v7a`.
 
@@ -63,7 +64,7 @@ adb connect 192.168.1.XXX:ПОРТ
 ## Установка
 
 ```
-adb install -r IPTV-Collector-release.apk
+adb install -r IPTV-Collector-X.Y.Z.apk
 adb install -r DRM-Play-1.56.2-seeded.apk
 ```
 
@@ -85,7 +86,8 @@ adb forward tcp:8765 tcp:8765
 curl --noproxy "*" http://127.0.0.1:8765/status
 ```
 
-В ответе должно быть `"running":true` и растущее число каналов.
+В ответе должно быть `"running":true`, `"curated_total":164` и растущие
+`"available_curated"` и `"playlist_count"`.
 
 3. Запустите **DRM Play** — язык, провайдер и адрес уже вписаны, канал начнёт
    играть сразу.
@@ -111,6 +113,9 @@ adb shell am start -n com.drm_play.lite/com.ottplay.ott_play.MainActivity
 плейлист лежит на диске и отдаётся сразу, пересобирать ничего не нужно.
 
 ## Чем отличается от версии для Android 6
+
+> Раздел написан для 0.3.4 и оставлен как история. Нынешнее устройство
+> программы — в [HOW-IT-WORKS.md](HOW-IT-WORKS.md).
 
 - Тот же APK, но проверка TLS идёт системным хранилищем Android 9/13, поэтому
   больше потоков проходят проверку и попадают в плейлист (на Android 6 часть
