@@ -146,6 +146,7 @@ public final class CollectorEngine {
             int hqRetry = retryFederalHdOnce(db);
             int reverify = migrateReverifyUnverified(db);
             int fedReverify = migrateReverifyFederalSlow(db);
+            int cardReverify = migrateReverifyCards(db);
             int logosFixed = fixBlockedLogos(db);
             Config.migrateEpgSources(context);
             dropGuideWhenDisabled(db);
@@ -189,7 +190,7 @@ public final class CollectorEngine {
                     && (manual || due(db, KV_NEXT_REFRESH));
             boolean validateDue = online
                     && (manual || curatedReset > 0 || builtinAdded > 0 || hqRetry > 0
-                    || reverify > 0 || fedReverify > 0 || due(db, KV_NEXT_VALIDATE));
+                    || reverify > 0 || fedReverify > 0 || cardReverify > 0 || due(db, KV_NEXT_VALIDATE));
             boolean retryDue = online && (manual || due(db, KV_NEXT_RETRY));
             // The stored guide may stop covering the current time (an upgrade
             // from a build whose parse was cut short, or a guide without the
@@ -1695,6 +1696,34 @@ public final class CollectorEngine {
             Logx.i("engine", "Федеральные каналы поставлены в очередь проверки: " + channels);
         }
         return channels;
+    }
+
+    /**
+     * One-time 0.8.4 step: the catalogue is checked again right after the
+     * update. The placeholder rules learned the "/lock/banner_N/" card; a
+     * channel that already passed with such a card is stored as available and
+     * would keep showing it until its next daily check. Statuses are not
+     * touched, so the playlist stays complete while the pass runs.
+     *
+     * @return number of channels re-queued (0 = nothing to do)
+     */
+    private int migrateReverifyCards(SQLiteDatabase db) {
+        if (!KvDao.get(db, "reverify_cards_v084", "").isEmpty()) {
+            return 0;
+        }
+        int queued;
+        try {
+            queued = db.compileStatement("UPDATE channels SET last_check=0 WHERE curated=1")
+                    .executeUpdateDelete();
+        } catch (Throwable t) {
+            Logx.w("engine", "Перепроверка на заглушки: " + t.getClass().getSimpleName());
+            return 0;
+        }
+        KvDao.put(db, "reverify_cards_v084", "1");
+        if (queued > 0) {
+            Logx.i("engine", "Каталог перепроверяется на новые заглушки: " + queued);
+        }
+        return queued;
     }
 
     /**

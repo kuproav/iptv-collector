@@ -136,7 +136,12 @@ public final class Urls {
                 || u.contains("/geoblock/") || u.contains("/geo-blocked/")
                 || u.contains("/geoblocked/")
                 || u.contains("/noaccess/") || u.contains("/no-access/")
-                || u.contains("/access-denied/");
+                || u.contains("/access-denied/")
+                // limehd: "/streaming/lock/banner_423/index.m3u8", a silent
+                // "not available in this player" card. It rolls like a live
+                // window at ~300 kbit/s, more than some real channels, so
+                // neither the bitrate nor the ENDLIST rule can see it.
+                || u.contains("/lock/") || u.contains("/banner_");
     }
 
     /**

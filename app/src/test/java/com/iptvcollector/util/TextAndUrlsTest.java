@@ -128,7 +128,11 @@ public class TextAndUrlsTest {
         assertTrue(Urls.isPlaceholder("https://stream8.cinerama.uz/blocked/index.m3u8"));
         assertTrue(Urls.isPlaceholder("https://cdn.example/geoblocked/index.m3u8"));
         assertTrue(Urls.isPlaceholder("https://cdn.example/noaccess/playlist.m3u8"));
+        assertTrue(Urls.isPlaceholder("https://limehd.cdnvideo.ru/streaming/lock/banner_423/"
+                + "index.m3u8?e=1798093029&md5=km6d"));
         assertFalse(Urls.isPlaceholder("https://cdn.example/live/index.m3u8"));
+        assertFalse(Urls.isPlaceholder("https://cdn.example/blockbuster/index.m3u8"));
+        assertFalse(Urls.isPlaceholder("https://cdn.example/sherlock/index.m3u8"));
         assertFalse(Urls.isPlaceholder("https://blocked.example/live/index.m3u8"));
         assertFalse(Urls.isPlaceholder(null));
     }
