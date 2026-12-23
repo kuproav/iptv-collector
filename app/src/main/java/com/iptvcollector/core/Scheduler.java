@@ -31,17 +31,25 @@ public final class Scheduler {
             long b = KvDao.getLong(db, CollectorEngine.KV_NEXT_VALIDATE, 0);
             long d = KvDao.getLong(db, CollectorEngine.KV_NEXT_RETRY, 0);
             long e = KvDao.getLong(db, CollectorEngine.KV_NEXT_EPG, 0);
-            long min = 0;
-            long[] all = {a, b, d, e};
-            for (long v : all) {
-                if (v > 0 && (min == 0 || v < min)) {
-                    min = v;
-                }
-            }
-            return min;
+            return earliest(a, b, d, Config.epgEnabled(c) ? e : 0);
         } catch (Throwable t) {
             return 0;
         }
+    }
+
+    /**
+     * Earliest of the given times; 0 means "not scheduled". The guide's time
+     * must be passed as 0 while the guide is off: nothing moves it forward
+     * then, and an overdue time re-armed the alarm every minute (0.8.3-0.8.4).
+     */
+    static long earliest(long... times) {
+        long min = 0;
+        for (long v : times) {
+            if (v > 0 && (min == 0 || v < min)) {
+                min = v;
+            }
+        }
+        return min;
     }
 
     public static void scheduleNext(Context c) {

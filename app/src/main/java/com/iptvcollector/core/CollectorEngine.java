@@ -1699,16 +1699,17 @@ public final class CollectorEngine {
     }
 
     /**
-     * One-time 0.8.4 step: the catalogue is checked again right after the
-     * update. The placeholder rules learned the "/lock/banner_N/" card; a
-     * channel that already passed with such a card is stored as available and
-     * would keep showing it until its next daily check. Statuses are not
-     * touched, so the playlist stays complete while the pass runs.
+     * One-time step per release that changed the checking rules (0.8.4:
+     * "/lock/banner_N/" cards, 0.8.5: stuttering): the catalogue is checked
+     * again right after the update. A channel that passed under the old rules
+     * is stored as available and would stay until its next daily check.
+     * Statuses are not touched, so the playlist stays complete while the pass
+     * runs.
      *
      * @return number of channels re-queued (0 = nothing to do)
      */
     private int migrateReverifyCards(SQLiteDatabase db) {
-        if (!KvDao.get(db, "reverify_cards_v084", "").isEmpty()) {
+        if (!KvDao.get(db, "reverify_v085", "").isEmpty()) {
             return 0;
         }
         int queued;
@@ -1716,12 +1717,12 @@ public final class CollectorEngine {
             queued = db.compileStatement("UPDATE channels SET last_check=0 WHERE curated=1")
                     .executeUpdateDelete();
         } catch (Throwable t) {
-            Logx.w("engine", "Перепроверка на заглушки: " + t.getClass().getSimpleName());
+            Logx.w("engine", "Перепроверка каталога: " + t.getClass().getSimpleName());
             return 0;
         }
-        KvDao.put(db, "reverify_cards_v084", "1");
+        KvDao.put(db, "reverify_v085", "1");
         if (queued > 0) {
-            Logx.i("engine", "Каталог перепроверяется на новые заглушки: " + queued);
+            Logx.i("engine", "Каталог перепроверяется по новым правилам: " + queued);
         }
         return queued;
     }
@@ -2701,8 +2702,17 @@ public final class CollectorEngine {
             for (final CheckJob job : jobs) {
                 futures.add(pool.submit(new Callable<StreamChecker.Result>() {
                     @Override
-                    public StreamChecker.Result call() {
-                        return checker.check(job.stream.url);
+                    public StreamChecker.Result call() throws Exception {
+                        StreamChecker.Result r = probe(db, checker, job.stream);
+                        if (!r.ok && !r.slow && !r.hardFail
+                                && job.channel.status == ChannelDao.STATUS_OK) {
+                            // A channel that worked until now gets a second
+                            // look: a single lost request used to hide it for
+                            // four hours. Stuttering and placeholders do not.
+                            Thread.sleep(3000);
+                            r = probe(db, checker, job.stream);
+                        }
+                        return r;
                     }
                 }));
             }
@@ -2833,7 +2843,7 @@ public final class CollectorEngine {
             futures.add(pool.submit(new Callable<StreamChecker.Result>() {
                 @Override
                 public StreamChecker.Result call() {
-                    return checker.check(job.stream.url);
+                    return probe(db, checker, job.stream);
                 }
             }));
         }
@@ -2884,6 +2894,27 @@ public final class CollectorEngine {
             Logx.i("check", "Проверено новых ссылок: " + tested);
         }
         return tested;
+    }
+
+    /** How long a stream caught stuttering has to pass the stricter test. */
+    private static final long SLOW_MEMORY_MS = 7 * 24 * 3600_000L;
+
+    /**
+     * Checks one stream and remembers stuttering. For a week after such a
+     * verdict the stream must load with a wide margin to come back; without
+     * this an overloaded server drifts in and out of the playlist.
+     */
+    private static StreamChecker.Result probe(SQLiteDatabase db, StreamChecker checker, Stream s) {
+        String key = "slow_" + s.id;
+        long age = System.currentTimeMillis() - KvDao.getLong(db, key, 0);
+        boolean strict = age >= 0 && age < SLOW_MEMORY_MS;
+        StreamChecker.Result r = checker.check(s.url, strict);
+        if (r.slow) {
+            KvDao.putLong(db, key, System.currentTimeMillis());
+        } else if (r.ok && strict) {
+            KvDao.putLong(db, key, 0);
+        }
+        return r;
     }
 
     private static final class CheckJob {
@@ -2966,7 +2997,13 @@ public final class CollectorEngine {
                         + Text.oneLine(String.valueOf(res.reason), 40) + ")");
             }
         }
-        if (res.hardFail) {
+        if (res.slow) {
+            Logx.w("check", "Затыкается: «" + Text.oneLine(job.channel.name, 50) + "» ("
+                    + res.reason + ")");
+        } else if (res.hardFail && !"system-tls".equals(res.reason)) {
+            Logx.w("check", "Заглушка вместо эфира у «" + Text.oneLine(job.channel.name, 50)
+                    + "»: " + res.reason);
+        } else if (res.hardFail) {
             Logx.w("check", "Плеер не откроет HTTPS («" + Text.oneLine(job.channel.name, 45)
                     + "»): сертификат не принят системным хранилищем");
         } else if (streak == threshold) {
@@ -3027,7 +3064,7 @@ public final class CollectorEngine {
                     break;
                 }
                 tried++;
-                StreamChecker.Result r = checker.check(cand.url);
+                StreamChecker.Result r = probe(db, checker, cand);
                 if (isOutage(r)) {
                     // network gone: do not judge the mirror
                     return alt;

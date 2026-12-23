@@ -48,4 +48,25 @@ public class StreamCheckerTest {
         assertTrue(StreamChecker.throughputBps(sample, 0, 0) > 0);
         assertTrue(StreamChecker.throughputBps(sample, 100, 400) > 0);
     }
+
+    @Test
+    public void stutteringIsJudgedByLoadingTime() {
+        assertFalse(StreamChecker.stutters(0.12, false));
+        assertFalse(StreamChecker.stutters(0.81, false));
+        assertTrue(StreamChecker.stutters(1.44, false));
+        // recently caught: the same margin is no longer enough
+        assertTrue(StreamChecker.stutters(0.81, true));
+        assertFalse(StreamChecker.stutters(0.38, true));
+    }
+
+    @Test
+    public void newestSegmentsCoverTheAskedTime() {
+        String pl = "#EXTM3U\n#EXTINF:5.0,\na.ts\n#EXTINF:6,\nb.ts\n#EXTINF:7.0,\nc.ts\n";
+        java.util.List<Hls.MediaInfo> two = Hls.newestSegments(pl, "http://h/x/i.m3u8", 12, 3);
+        assertTrue(two.size() == 2);
+        assertTrue(two.get(0).url.equals("http://h/x/b.ts"));
+        assertTrue(two.get(1).durationSec == 7.0);
+        assertTrue(Hls.newestSegments(pl, "http://h/x/i.m3u8", 100, 3).size() == 3);
+        assertTrue(Hls.newestSegments("#EXTM3U\n", "http://h/", 12, 3).isEmpty());
+    }
 }

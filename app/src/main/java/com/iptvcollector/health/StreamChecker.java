@@ -65,6 +65,18 @@ public final class StreamChecker {
      */
     private static final double SLOW_HEADROOM = 1.25;
     /**
+     * Above this margin one 256 KB sample settles the matter; below it the
+     * stream has to prove itself by downloading whole segments, see
+     * {@link #loadRatio}. Of 125 measured channels about 5 fall below 2; the
+     * ones between 2 and 3 all proved healthy, so testing them was wasted.
+     */
+    private static final double SURE_HEADROOM = 2.0;
+    /** Loading may take at most this share of the playing time. */
+    private static final double MAX_LOAD = 0.9;
+    /** The same for a stream that has recently been caught stuttering. */
+    private static final double MAX_LOAD_STRICT = 0.6;
+    private static final int MAX_FULL_SEGMENT_BYTES = 12 * 1024 * 1024;
+    /**
      * Below this content bitrate a segment is a still frame with silence, not
      * television: "no subscription"/"geoblock" cards measure ~60 kbit/s while
      * the cheapest real channels (radio with a logo) start at ~500 kbit/s.
@@ -80,6 +92,16 @@ public final class StreamChecker {
     }
 
     public Result check(String url) {
+        return check(url, false);
+    }
+
+    /**
+     * @param strict the stream was recently caught stuttering: always run the
+     *               whole-segment test and demand a wider margin, so a channel
+     *               that chokes every evening does not come back on one lucky
+     *               sample
+     */
+    public Result check(String url, boolean strict) {
         Result r = new Result();
         long started = System.currentTimeMillis();
         r.finalUrl = url;
@@ -283,7 +305,22 @@ public final class StreamChecker {
         // streams that are perfectly watchable.
         r.throughputBps = throughputBps(seg.bytes.length, seg.meta.latencyMs, seg.meta.headerMs);
         long need = r.bitrate > 0 ? r.bitrate : 2_000_000L;
-        if (r.throughputBps < need * SLOW_HEADROOM) {
+        // One sample is a coin toss for a server near its limit: «Bridge»
+        // passed with 2.2 against 1.7 Mbit/s and then froze for ten seconds
+        // out of forty, while a healthy CDN could fail on one hiccup. Close
+        // calls are decided by what the viewer sees: do whole segments load
+        // faster than they play?
+        double load = strict || r.throughputBps < need * SURE_HEADROOM
+                ? loadRatio(playlistText, playlistUrl) : 0;
+        if (load > 0) {
+            if (stutters(load, strict)) {
+                r.ok = false;
+                r.slow = true;
+                r.reason = "slow:load " + (int) Math.round(load * 100) + "%";
+                r.latencyMs = System.currentTimeMillis() - started;
+                return r;
+            }
+        } else if (r.throughputBps < need * SLOW_HEADROOM) {
             r.ok = false;
             r.slow = true;
             r.reason = "slow:" + (r.throughputBps / 1000) + "<" + (need / 1000);
@@ -294,6 +331,40 @@ public final class StreamChecker {
         r.bytes = seg.bytes.length;
         r.latencyMs = System.currentTimeMillis() - started;
         return finish(r, started);
+    }
+
+    /** @return true when loading takes too large a share of the playing time */
+    static boolean stutters(double load, boolean strict) {
+        return load > (strict ? MAX_LOAD_STRICT : MAX_LOAD);
+    }
+
+    /**
+     * Downloads the newest segments completely, one after another like a
+     * player does, and returns loading time divided by playing time. Above 1
+     * the picture is bound to freeze. Stops as soon as the segments have taken
+     * longer than they play.
+     *
+     * @return the ratio, or 0 when nothing could be measured
+     */
+    private double loadRatio(String playlistText, String playlistUrl) {
+        double media = 0;
+        long spent = 0;
+        for (Hls.MediaInfo s : Hls.newestSegments(playlistText, playlistUrl, 12, 3)) {
+            long from = System.currentTimeMillis();
+            // half as long again as it plays is a clear failure: stop reading
+            long until = from + (long) (s.durationSec * 1500);
+            Body b = fetchBytes(s.url, MAX_FULL_SEGMENT_BYTES, MAX_FULL_SEGMENT_BYTES, until);
+            long took = System.currentTimeMillis() - from;
+            if (b.meta.status == 404 || b.meta.status == 410) {
+                continue;                   // slid out of the live window
+            }
+            spent += took;
+            media += s.durationSec;
+            if (spent > media * 1300) {
+                break;
+            }
+        }
+        return media > 0 ? spent / 1000.0 / media : 0;
     }
 
     /**
@@ -482,7 +553,11 @@ public final class StreamChecker {
         byte[] bytes = new byte[0];
     }
 
-    private Body fetchBytes(String url, final int maxBytes, int hardCap) {
+    private Body fetchBytes(String url, int maxBytes, int hardCap) {
+        return fetchBytes(url, maxBytes, hardCap, Long.MAX_VALUE);
+    }
+
+    private Body fetchBytes(String url, final int maxBytes, int hardCap, final long until) {
         final Body b = new Body();
         final ByteArrayOutputStream bos = new ByteArrayOutputStream(16 * 1024);
         b.meta = Net.fetch(url, Net.headers(
@@ -496,7 +571,8 @@ public final class StreamChecker {
                         int n;
                         while ((n = in.read(buf)) > 0) {
                             bos.write(buf, 0, n);
-                            if (bos.size() >= maxBytes) {
+                            if (bos.size() >= maxBytes
+                                    || System.currentTimeMillis() > until) {
                                 break;
                             }
                         }

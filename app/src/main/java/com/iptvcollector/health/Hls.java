@@ -137,6 +137,48 @@ public final class Hls {
     }
 
     /**
+     * The newest segments of a media playlist, in playing order: enough of
+     * them to cover {@code minSec} seconds, at most {@code max}. Entries
+     * without a duration are skipped.
+     */
+    public static List<MediaInfo> newestSegments(String text, String baseUrl, double minSec,
+                                                 int max) {
+        List<MediaInfo> all = new ArrayList<MediaInfo>();
+        if (text == null) {
+            return all;
+        }
+        double pending = 0;
+        for (String raw : text.split("\n")) {
+            String line = raw.trim();
+            if (line.startsWith("#EXTINF:")) {
+                String d = line.substring(8);
+                int comma = d.indexOf(',');
+                try {
+                    pending = Double.parseDouble((comma >= 0 ? d.substring(0, comma) : d).trim());
+                } catch (Exception e) {
+                    pending = 0;
+                }
+            } else if (!line.isEmpty() && !line.startsWith("#")) {
+                String url = Urls.resolve(baseUrl, line);
+                if (pending > 0 && url != null && Urls.isHttp(url)) {
+                    MediaInfo mi = new MediaInfo();
+                    mi.url = url;
+                    mi.durationSec = pending;
+                    all.add(mi);
+                }
+                pending = 0;
+            }
+        }
+        int from = all.size();
+        double sum = 0;
+        while (from > 0 && all.size() - from < max && sum < minSec) {
+            from--;
+            sum += all.get(from).durationSec;
+        }
+        return new ArrayList<MediaInfo>(all.subList(from, all.size()));
+    }
+
+    /**
      * Oldest segment listed by a media playlist. A well-formed live window
      * must still serve it; when it 404s the playlist advertises expired
      * segments and players die with 404 / BehindLiveWindowException.
