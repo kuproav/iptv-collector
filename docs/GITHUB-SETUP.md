@@ -142,8 +142,8 @@ adb shell appops set com.iptvcollector REQUEST_INSTALL_PACKAGES allow
 1. Поменять в `app/build.gradle`:
 
    ```groovy
-   versionCode 47
-   versionName "0.8.6"
+   versionCode 48
+   versionName "0.9.1"
    ```
 
    `versionCode` обязан вырасти, иначе Android не примет обновление.
@@ -154,8 +154,8 @@ adb shell appops set com.iptvcollector REQUEST_INSTALL_PACKAGES allow
 
    ```powershell
    git add -A
-   git commit -m "0.8.6: ..."
-   git tag v0.8.6
+   git commit -m "0.9.1: ..."
+   git tag v0.9.1
    git push origin main --tags
    ```
 

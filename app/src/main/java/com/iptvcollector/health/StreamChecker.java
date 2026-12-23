@@ -39,6 +39,10 @@ public final class StreamChecker {
         public int contentKbps;
         /** True when the measured speed cannot sustain the stream. */
         public boolean slow;
+        /** The stream looked slow only because the home line was busy. */
+        public boolean linkBusy;
+        /** Not measured: caught stuttering in the evening, waits for one. */
+        public boolean waitsEvening;
         /**
          * True when the stream is fine by our own TLS bundle but the device's
          * system trust store rejects it. The bundled player opens HTTPS with

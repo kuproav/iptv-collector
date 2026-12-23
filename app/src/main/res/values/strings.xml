@@ -4,6 +4,11 @@
     <string name="app_version">версия %1$s (%2$d)</string>
     <string name="btn_check_curated">Проверить каналы каталога</string>
     <string name="check_curated_started">Проверка каналов каталога запущена</string>
+    <string name="btn_channels">Показать или скрыть каналы</string>
+    <string name="channels_title">Каналы и полки</string>
+    <string name="channels_hint">Нажмите OK на полке, чтобы скрыть её целиком или выбрать каналы.</string>
+    <string name="channels_shelf_hint">OK — скрыть или показать. Назад — к списку полок.</string>
+    <string name="channels_saved">Сохранено. Чтобы увидеть изменения, перезайдите в DRM Play.</string>
     <string name="status_running">Служба работает</string>
     <string name="status_stopped">Служба остановлена</string>
     <string name="btn_start">Запустить</string>

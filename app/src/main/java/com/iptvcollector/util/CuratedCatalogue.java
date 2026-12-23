@@ -170,6 +170,11 @@ public final class CuratedCatalogue {
         return !entries.isEmpty();
     }
 
+    /** Registry rows in file order. */
+    public List<Entry> entries() {
+        return new ArrayList<Entry>(entries);
+    }
+
     public int size() {
         return entries.size();
     }

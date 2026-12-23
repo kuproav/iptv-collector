@@ -17,6 +17,7 @@ import com.iptvcollector.util.ChannelNames;
 import com.iptvcollector.util.CuratedCatalogue;
 import com.iptvcollector.util.Federal;
 import com.iptvcollector.util.GuideNames;
+import com.iptvcollector.util.HiddenChannels;
 import com.iptvcollector.util.Logos;
 import com.iptvcollector.util.PlaylistOrdering;
 import com.iptvcollector.util.Quality;
@@ -86,6 +87,8 @@ public final class PlaylistGenerator {
                 }
                 return out;
             }
+            rows = withoutHidden(rows, HiddenChannels.parse(
+                    KvDao.get(db, HiddenChannels.KV, "")));
         }
         // One channel can arrive from several lists under different spellings
         // ("Дон 24" / "ДОН 24 HD", "Смотрим 100% Классика" / "Smotrim 100%
@@ -238,6 +241,20 @@ public final class PlaylistGenerator {
                     + (text.length() / 1024) + " КБ");
         }
         return out;
+    }
+
+    /** Drops what the household hid; hiding everything is ignored. */
+    static List<Channel> withoutHidden(List<Channel> rows, HiddenChannels hidden) {
+        if (hidden.isEmpty()) {
+            return rows;
+        }
+        List<Channel> out = new ArrayList<Channel>(rows.size());
+        for (Channel ch : rows) {
+            if (!hidden.hides(ch.category, ch.name)) {
+                out.add(ch);
+            }
+        }
+        return out.isEmpty() ? rows : out;
     }
 
     public static int lastCount(Context c) {

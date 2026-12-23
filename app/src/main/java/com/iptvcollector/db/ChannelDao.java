@@ -574,6 +574,15 @@ public final class ChannelDao {
         }
     }
 
+    /** Marks a channel as looked at without changing what is known about it. */
+    public static void touch(SQLiteDatabase db, long channelId, long now) {
+        try {
+            db.execSQL("UPDATE channels SET last_check=? WHERE id=?",
+                    new Object[]{Long.valueOf(now), Long.valueOf(channelId)});
+        } catch (Exception ignored) {
+        }
+    }
+
     public static void promoteStream(SQLiteDatabase db, long channelId, long streamId, long now) {
         try {
             db.execSQL("UPDATE channels SET preferred_stream_id=?, status=1, fail_streak=0,"

@@ -17,11 +17,14 @@ import com.iptvcollector.db.SourceCleanup;
 import com.iptvcollector.db.SourceDao;
 import com.iptvcollector.db.Stream;
 import com.iptvcollector.db.StreamDao;
+import com.iptvcollector.health.LinkGauge;
 import com.iptvcollector.health.StreamChecker;
 import com.iptvcollector.core.LogoStore;import com.iptvcollector.m3u.M3uEntry;
 import com.iptvcollector.m3u.M3uParser;
 import com.iptvcollector.net.Net;
 import com.iptvcollector.providers.VkCatalog;
+import com.iptvcollector.util.HiddenChannels;
+import com.iptvcollector.util.Evening;
 import com.iptvcollector.util.Categorizer;
 import com.iptvcollector.util.Categories;
 import com.iptvcollector.util.ChannelNames;
@@ -40,6 +43,7 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.NetworkInterface;
+import java.util.HashSet;
 import java.util.ArrayList;
 import java.util.Enumeration;
 import java.util.HashMap;
@@ -253,7 +257,7 @@ public final class CollectorEngine {
                 long done = System.currentTimeMillis();
                 if (vr.deferred) {
                     // network still coming up: try again soon, keep everything
-                    KvDao.putLong(db, KV_NEXT_VALIDATE, done + 5 * 60_000L);
+                    KvDao.putLong(db, KV_NEXT_VALIDATE, done + vr.pauseMs());
                 } else {
                     KvDao.putLong(db, KV_LAST_VALIDATION, done);
                     KvDao.putLong(db, KV_NEXT_RETRY, done
@@ -265,15 +269,15 @@ public final class CollectorEngine {
                         Logx.i("check", "Осталось проверить " + vr.remaining
                                 + " каналов — проверка будет продолжена");
                     } else {
-                        KvDao.putLong(db, KV_NEXT_VALIDATE, done
-                                + Config.validateHours(context) * 3600_000L);
+                        KvDao.putLong(db, KV_NEXT_VALIDATE,
+                                Evening.nextCheck(done, Config.validateHours(context)));
                     }
                     changed = true;
                 }
             } else if (retryDue) {
                 ValidateResult rr = validate(db, Config.batchRetry(context), true);
                 if (rr.deferred) {
-                    KvDao.putLong(db, KV_NEXT_RETRY, System.currentTimeMillis() + 5 * 60_000L);
+                    KvDao.putLong(db, KV_NEXT_RETRY, System.currentTimeMillis() + rr.pauseMs());
                 } else {
                     KvDao.putLong(db, KV_NEXT_RETRY, System.currentTimeMillis()
                             + Config.retryHours(context) * 3600_000L);
@@ -482,6 +486,7 @@ public final class CollectorEngine {
                     + " WHERE curated=1 AND status<>1").executeUpdateDelete();
             ServiceState.setPhase("curated");
             Logx.progress("Проверка каналов каталога…");
+            queued += hiddenIds(db).size();     // they take a place in the batch
             ValidateResult vr = validate(db, Math.max(60, Math.min(300, queued + 20)), false);
             generatePlaylist();
             Logx.i("engine", "Каталог проверен: " + vr.checked + " каналов, доступно "
@@ -2624,14 +2629,58 @@ public final class CollectorEngine {
         public int remaining;
         /** Set when the pass did not run because name resolution was down. */
         public boolean deferred;
+        /** The home line was busy: measuring streams made no sense. */
+        public boolean linkBusy;
+
+        long pauseMs() {
+            return linkBusy ? 30 * 60_000L : 5 * 60_000L;
+        }
+    }
+
+    private static final String KV_LINK_USUAL = "link_usual_bps";
+    /** Speed samples of the current pass. */
+    private volatile LinkGauge gauge = new LinkGauge(0);
+
+    /** Database rows of the channels hidden on this box. */
+    private Set<Long> hiddenIds(SQLiteDatabase db) {
+        return hiddenIds(db, CuratedCatalogue.load(context),
+                HiddenChannels.parse(KvDao.get(db, HiddenChannels.KV, "")));
+    }
+
+    public static Set<Long> hiddenIds(SQLiteDatabase db, CuratedCatalogue catalogue,
+                                      HiddenChannels hidden) {
+        Set<Long> out = new HashSet<Long>();
+        if (hidden.isEmpty()) {
+            return out;
+        }
+        Cursor c = null;
+        try {
+            c = db.rawQuery("SELECT id,name,ifnull(tvg_id_base,'') FROM channels"
+                    + " WHERE curated=1", null);
+            while (c.moveToNext()) {
+                CuratedCatalogue.Entry e = catalogue.match(c.getString(1), c.getString(2));
+                if (e != null && hidden.hides(e.category, e.name)) {
+                    out.add(Long.valueOf(c.getLong(0)));
+                }
+            }
+        } catch (Exception ignored) {
+        } finally {
+            if (c != null) {
+                c.close();
+            }
+        }
+        return out;
     }
 
     public ValidateResult validate(SQLiteDatabase db, int budget, boolean onlyUnavailable) {
         ValidateResult out = new ValidateResult();
         long now = System.currentTimeMillis();
+        // The evening pass looks at everything, whatever was checked during the
+        // day. Half an hour back is still evening for a pass started at 20:00.
+        boolean evening = Evening.is(now);
         long before = now - (onlyUnavailable
                 ? Config.retryHours(context) * 3600_000L
-                : Config.validateHours(context) * 3600_000L);
+                : (evening ? 30 * 60_000L : Config.validateHours(context) * 3600_000L));
         // With the editorial catalogue active nothing else can reach the
         // playlist, so nothing else is checked: on the devices that is ~160
         // channels instead of ~850, four fifths of the traffic and CPU.
@@ -2652,6 +2701,19 @@ public final class CollectorEngine {
             batch = ChannelDao.due(db, before, budget, false, Config.hideForeign(context),
                     curatedOnly);
         }
+        // What nobody sees here costs no traffic either.
+        Set<Long> hidden = hiddenIds(db);
+        if (!hidden.isEmpty()) {
+            List<Channel> visible = new ArrayList<Channel>(batch.size());
+            for (Channel ch : batch) {
+                if (hidden.contains(Long.valueOf(ch.id))) {
+                    ChannelDao.touch(db, ch.id, now);
+                } else {
+                    visible.add(ch);
+                }
+            }
+            batch = visible;
+        }
         if (batch.isEmpty()) {
             Logx.i("check", "Очередь проверок пуста");
             return out;
@@ -2659,7 +2721,11 @@ public final class CollectorEngine {
         StreamChecker checker = new StreamChecker(Config.connectTimeoutMs(context),
                 Config.readTimeoutMs(context));
         StreamChecker.setProbeTimeout(Config.connectTimeoutMs(context));
-        int concurrency = Config.concurrency(context);
+        // Somebody is probably watching in the evening: leave them the line.
+        int concurrency = evening ? Math.min(2, Config.concurrency(context))
+                : Config.concurrency(context);
+        gauge = new LinkGauge(KvDao.getLong(db, KV_LINK_USUAL, 0));
+        int busyRun = 0;
         ExecutorService pool = Executors.newFixedThreadPool(concurrency, new ThreadFactory() {
             @Override
             public Thread newThread(Runnable r) {
@@ -2704,7 +2770,7 @@ public final class CollectorEngine {
                     @Override
                     public StreamChecker.Result call() throws Exception {
                         StreamChecker.Result r = probe(db, checker, job.stream);
-                        if (!r.ok && !r.slow && !r.hardFail
+                        if (!r.ok && !r.slow && !r.hardFail && !r.linkBusy
                                 && job.channel.status == ChannelDao.STATUS_OK) {
                             // A channel that worked until now gets a second
                             // look: a single lost request used to hide it for
@@ -2725,6 +2791,20 @@ public final class CollectorEngine {
                 } catch (Exception e) {
                     res = new StreamChecker.Result();
                     res.reason = "check-failed";
+                }
+                if (res.linkBusy) {
+                    ChannelDao.touch(db, job.channel.id, now);
+                    if (++busyRun >= 4) {
+                        aborted = true;
+                        out.linkBusy = true;
+                        for (int k = i + 1; k < futures.size(); k++) {
+                            futures.get(k).cancel(true);
+                        }
+                        Logx.w("check", "Домашний интернет сейчас занят — проверка отложена "
+                                + "на полчаса, каналы не тронуты");
+                        break;
+                    }
+                    continue;
                 }
                 // Decided before the transaction: the probe behind it may take
                 // seconds and must not hold the write lock.
@@ -2786,6 +2866,7 @@ public final class CollectorEngine {
                 }
             }
             if (!aborted) {
+                KvDao.putLong(db, KV_LINK_USUAL, gauge.usualAfter());
                 probed = probeUntested(db, batch, checker, pool, now);
             }
         } catch (Throwable t) {
@@ -2904,17 +2985,43 @@ public final class CollectorEngine {
      * verdict the stream must load with a wide margin to come back; without
      * this an overloaded server drifts in and out of the playlist.
      */
-    private static StreamChecker.Result probe(SQLiteDatabase db, StreamChecker checker, Stream s) {
+    private StreamChecker.Result probe(SQLiteDatabase db, StreamChecker checker, Stream s) {
         String key = "slow_" + s.id;
-        long age = System.currentTimeMillis() - KvDao.getLong(db, key, 0);
-        boolean strict = age >= 0 && age < SLOW_MEMORY_MS;
+        String eveningKey = "slow_evening_" + s.id;
+        long started = System.currentTimeMillis();
+        boolean evening = Evening.is(started);
+        boolean failedEvening = remembered(db, eveningKey, started);
+        if (failedEvening && !evening) {
+            // At three in the morning the same server is idle and passes any
+            // test, only to freeze again at prime time.
+            StreamChecker.Result wait = new StreamChecker.Result();
+            wait.slow = true;
+            wait.waitsEvening = true;
+            wait.reason = "slow:evening";
+            return wait;
+        }
+        boolean strict = failedEvening || remembered(db, key, started);
         StreamChecker.Result r = checker.check(s.url, strict);
-        if (r.slow) {
-            KvDao.putLong(db, key, System.currentTimeMillis());
+        long now = System.currentTimeMillis();
+        gauge.note(r.throughputBps, now);
+        if (r.slow && gauge.busy(now)) {
+            r.slow = false;
+            r.linkBusy = true;
+        } else if (r.slow) {
+            KvDao.putLong(db, key, now);
+            if (evening) {
+                KvDao.putLong(db, eveningKey, now);
+            }
         } else if (r.ok && strict) {
             KvDao.putLong(db, key, 0);
+            KvDao.putLong(db, eveningKey, 0);
         }
         return r;
+    }
+
+    private static boolean remembered(SQLiteDatabase db, String key, long now) {
+        long age = now - KvDao.getLong(db, key, 0);
+        return age >= 0 && age < SLOW_MEMORY_MS;
     }
 
     private static final class CheckJob {
@@ -2997,8 +3104,12 @@ public final class CollectorEngine {
                         + Text.oneLine(String.valueOf(res.reason), 40) + ")");
             }
         }
+        if (res.waitsEvening) {
+            return 0;                   // already reported in the evening
+        }
         if (res.slow) {
-            Logx.w("check", "Затыкается: «" + Text.oneLine(job.channel.name, 50) + "» ("
+            Logx.w("check", (Evening.is(now) ? "Затыкается вечером: «" : "Затыкается: «")
+                    + Text.oneLine(job.channel.name, 50) + "» ("
                     + res.reason + ")");
         } else if (res.hardFail && !"system-tls".equals(res.reason)) {
             Logx.w("check", "Заглушка вместо эфира у «" + Text.oneLine(job.channel.name, 50)
@@ -3021,6 +3132,9 @@ public final class CollectorEngine {
     private boolean isOutage(StreamChecker.Result res) {
         if (res == null || res.ok) {
             return false;
+        }
+        if (res.linkBusy) {
+            return true;
         }
         String reason = res.reason == null ? "" : res.reason;
         if (reason.startsWith("dns")) {

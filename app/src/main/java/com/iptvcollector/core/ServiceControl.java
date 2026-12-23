@@ -61,6 +61,17 @@ public final class ServiceControl {
         }
     }
 
+    /** Rebuilds the playlist from what is already known. */
+    public static void rebuildPlaylist(Context c) {
+        try {
+            Intent i = new Intent(c, CollectorService.class);
+            i.setAction(CollectorService.ACTION_REBUILD);
+            startService(c, i);
+        } catch (Throwable t) {
+            Log.w("IPTVCollector", "rebuild failed: " + t);
+        }
+    }
+
     public static void tick(Context c) {
         try {
             Intent i = new Intent(c, CollectorService.class);

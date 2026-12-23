@@ -49,6 +49,7 @@ movies	Amedia Premium		10
 movies	Наше новое кино		11
 movies	Русский роман		12
 movies	Индийское кино		13
+movies	Патефона	Patefona TV	14	PatefonaTV.il
 
 # ---------------------------------------------------------------- Смотрим
 smotrim	Смотрим 100% Классика		1
@@ -103,6 +104,8 @@ kids	Da Vinci		6
 kids	Gulli		7
 kids	Nickelodeon		8
 kids	Cartoon Network		9
+kids	Смайл ТВ	Smile TV	10	SmileTV.ru
+kids	BabyFirst		11	BabyFirst.us
 
 # ---------------------------------------------------------------- спорт
 sports	Матч Премьер		1

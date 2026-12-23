@@ -141,6 +141,12 @@ public class MainActivity extends Activity {
                 Ui.toast(MainActivity.this, getString(R.string.check_curated_started));
             }
         });
+        findViewById(R.id.btn_channels).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                startActivity(new Intent(MainActivity.this, ChannelsActivity.class));
+            }
+        });
         findViewById(R.id.btn_stats).setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {

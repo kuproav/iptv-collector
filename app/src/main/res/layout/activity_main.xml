@@ -235,6 +235,11 @@
             style="@style/TvButtonWide"
             android:text="@string/btn_check_curated" />
 
+        <Button
+            android:id="@+id/btn_channels"
+            style="@style/TvButtonWide"
+            android:text="@string/btn_channels" />
+
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

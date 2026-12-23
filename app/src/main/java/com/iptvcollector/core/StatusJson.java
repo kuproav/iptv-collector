@@ -40,6 +40,9 @@ public final class StatusJson {
         sb.append("\"available_curated\":").append(s.curatedAvailable).append(',');
         sb.append("\"unavailable_curated\":").append(s.curatedUnavailable).append(',');
         sb.append("\"unknown_curated\":").append(s.curatedUnknown).append(',');
+        sb.append("\"hidden\":").append(s.hidden).append(',');
+        sb.append("\"evening\":").append(com.iptvcollector.util.Evening.is(
+                System.currentTimeMillis())).append(',');
         sb.append("\"epg_file\":").append(s.epgExists).append(',');
         sb.append("\"last_source_update\":").append(s.lastSourceUpdate).append(',');
         sb.append("\"last_validation\":").append(s.lastValidation).append(',');

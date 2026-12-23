@@ -9,6 +9,7 @@ import com.iptvcollector.db.Db;
 import com.iptvcollector.db.KvDao;
 import com.iptvcollector.db.StreamDao;
 import com.iptvcollector.util.CuratedCatalogue;
+import com.iptvcollector.util.HiddenChannels;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -27,6 +28,8 @@ public final class Stats {
     public int curatedAvailable;
     public int curatedUnavailable;
     public int curatedUnknown;
+    /** Catalogue channels in the database that this household has hidden. */
+    public int hidden;
     public int streams;
     public int streamsOk;
     public int sourcesTotal;
@@ -70,6 +73,11 @@ public final class Stats {
         s.curatedUnavailable = ChannelDao.countCuratedByStatus(db,
                 ChannelDao.STATUS_UNAVAILABLE);
         s.curatedUnknown = ChannelDao.countCuratedByStatus(db, ChannelDao.STATUS_UNKNOWN);
+        String hiddenText = KvDao.get(db, HiddenChannels.KV, "");
+        if (!hiddenText.isEmpty()) {
+            s.hidden = CollectorEngine.hiddenIds(db, CuratedCatalogue.load(c),
+                    HiddenChannels.parse(hiddenText)).size();
+        }
         s.streams = StreamDao.countAll(db);
         s.streamsOk = StreamDao.countOk(db);
         s.byCategory = ChannelDao.categoryStats(db);

@@ -55,6 +55,8 @@ public class CollectorService extends Service {
     public static final String ACTION_TICK = "com.iptvcollector.action.TICK";
     public static final String ACTION_UPDATE_NOW = "com.iptvcollector.action.UPDATE_NOW";
     public static final String ACTION_CHECK_CURATED = "com.iptvcollector.action.CHECK_CURATED";
+    /** Writes the playlist again without checking anything. */
+    public static final String ACTION_REBUILD = "com.iptvcollector.action.REBUILD";
     public static final String ACTION_RESTART_HTTP = "com.iptvcollector.action.RESTART_HTTP";
 
     private static final String CHANNEL_ID = "collector";
@@ -116,6 +118,18 @@ public class CollectorService extends Service {
         }
         ensureHttpServer();
         ensureRemoteDpad();
+        if (ACTION_REBUILD.equals(action)) {
+            // queued behind a running pass, so the last word is always ours
+            worker.execute(new Runnable() {
+                @Override
+                public void run() {
+                    engine.generatePlaylist();
+                    updateNotification(summaryText());
+                }
+            });
+            Scheduler.scheduleNext(this);
+            return START_STICKY;
+        }
         final boolean manual = ACTION_UPDATE_NOW.equals(action);
         final boolean curated = ACTION_CHECK_CURATED.equals(action);
         if (engine != null && engine.isBusy()) {
